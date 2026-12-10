@@ -1,0 +1,198 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:alojario/core/di/app_dependencies.dart';
+import 'package:alojario/core/theme/app_colors.dart';
+import 'package:alojario/core/widgets/figma_page.dart';
+import 'package:alojario/features/jugador/domain/usecases/otorgar_gotitas.dart';
+
+class _Carta {
+  const _Carta(this.nombre, this.pareja, this.icono);
+  final String nombre;
+  final int pareja;
+  final IconData icono;
+}
+
+class MemoriaParejasPage extends StatefulWidget {
+  const MemoriaParejasPage({super.key});
+  @override
+  State<MemoriaParejasPage> createState() => _MemoriaParejasPageState();
+}
+
+class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
+  late final List<_Carta> cartas;
+  final descubiertas = <int>{};
+  final resueltas = <int>{};
+  int? primera;
+  int intentos = 0;
+  bool bloqueadas = false;
+  bool guardando = false;
+  bool guardado = false;
+  String mensaje = '¡Encuentra las parejas!';
+  Timer? timer;
+  @override
+  void initState() {
+    super.initState();
+    cartas = <_Carta>[
+      const _Carta('RÍO', 0, Icons.water), const _Carta('CAUCE', 0, Icons.waves),
+      const _Carta('PEZ', 1, Icons.set_meal), const _Carta('AGUA', 1, Icons.water_drop),
+      const _Carta('ÁRBOL', 2, Icons.park), const _Carta('RAÍCES', 2, Icons.grass),
+      const _Carta('BASURA', 3, Icons.delete), const _Carta('TACHO', 3, Icons.recycling),
+    ]..shuffle(math.Random());
+  }
+
+  Future<void> destapar(int i) async {
+    if (bloqueadas || resueltas.contains(i) || descubiertas.contains(i)) return;
+    setState(() => descubiertas.add(i));
+    if (primera == null) { primera = i; return; }
+    final primero = primera!;
+    primera = null;
+    intentos++;
+    if (cartas[primero].pareja == cartas[i].pareja) {
+      setState(() {
+        resueltas.add(primero); resueltas.add(i);
+        mensaje = '¡Pareja encontrada! ✨';
+      });
+      if (resueltas.length == cartas.length) {
+        await _guardarRecompensa();
+      }
+      return;
+    }
+    setState(() { bloqueadas = true; mensaje = 'Mira bien las cartas...'; });
+    timer?.cancel();
+    timer = Timer(const Duration(milliseconds: 1350), () {
+      if (!mounted) return;
+      setState(() {
+        descubiertas.remove(primero); descubiertas.remove(i);
+        bloqueadas = false; mensaje = '¡Sigue intentándolo!';
+      });
+    });
+  }
+
+  Future<void> _guardarRecompensa() async {
+    if (guardando || guardado) return;
+    setState(() => guardando = true);
+    try {
+      await AppDependencies.jugadorController.completarReto('memoria_parejas',
+        premio: PremiosGotitas.memoria);
+      if (mounted) setState(() { guardado = true;
+        mensaje = '¡Todas las parejas! ¡Gran trabajo!'; });
+    } catch (_) {
+      if (mounted) setState(() => mensaje =
+        'No se guardó el progreso. Revisa Internet e inténtalo otra vez.');
+    } finally {
+      if (mounted) setState(() => guardando = false);
+    }
+  }
+
+  @override
+  void dispose() { timer?.cancel(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => AlojarioPage(
+    titulo: '¡Encuentra las parejas!',
+    subtitulo: 'Toca las cartas y descubre lo que esconden',
+    children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text('${resueltas.length ~/ 2} DE 4 PAREJAS', style: const TextStyle(
+          color: AppColors.azulOscuro, fontWeight: FontWeight.w900)),
+        Text('$intentos intentos', style: const TextStyle(
+          color: AppColors.azulOscuro, fontWeight: FontWeight.bold)),
+      ]),
+      const SizedBox(height: 10),
+      TweenAnimationBuilder<double>(tween: Tween(end: resueltas.length / cartas.length),
+        duration: const Duration(milliseconds: 380),
+        builder: (context, v, child) => LinearProgressIndicator(value: v,
+          backgroundColor: Colors.white, color: AppColors.naturaleza,
+          minHeight: 12, borderRadius: BorderRadius.circular(12))),
+      const SizedBox(height: 20),
+      GridView.builder(itemCount: cartas.length, shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12,
+          childAspectRatio: 1.42),
+        itemBuilder: (context, i) => _CartaAnimada(
+          key: ValueKey('carta_$i'),
+          nombre: cartas[i].nombre, icono: cartas[i].icono,
+          visible: descubiertas.contains(i) || resueltas.contains(i),
+          resuelta: resueltas.contains(i), onTap: () => destapar(i)),
+      ),
+      const SizedBox(height: 18),
+      AnimatedSwitcher(duration: const Duration(milliseconds: 250),
+        child: AlojarioCard(key: ValueKey(mensaje), color: AppColors.crema,
+          child: Text(mensaje, textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.texto, fontWeight: FontWeight.w800)))),
+      if (resueltas.length == cartas.length) ...[
+        const SizedBox(height: 15),
+        if (guardando) const Center(child: CircularProgressIndicator()),
+        BotonAlojario(texto: guardando ? 'GUARDANDO…'
+          : guardado ? 'VOLVER A JUEGOS' : 'REINTENTAR GUARDADO',
+          onPressed: guardando ? null : guardado
+            ? () => Navigator.pop(context) : _guardarRecompensa),
+      ],
+    ]);
+}
+
+/// Giro tridimensional real con texto no espejado en la cara posterior.
+class _CartaAnimada extends StatefulWidget {
+  const _CartaAnimada({super.key, required this.nombre, required this.icono,
+    required this.visible, required this.resuelta, required this.onTap});
+  final String nombre;
+  final IconData icono;
+  final bool visible, resuelta;
+  final VoidCallback onTap;
+  @override
+  State<_CartaAnimada> createState() => _CartaAnimadaState();
+}
+
+class _CartaAnimadaState extends State<_CartaAnimada>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _giro;
+  @override
+  void initState() {
+    super.initState();
+    _giro = AnimationController(vsync: this,
+      duration: const Duration(milliseconds: 510),
+      value: widget.visible ? 1 : 0);
+  }
+  @override
+  void didUpdateWidget(covariant _CartaAnimada anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.visible != widget.visible) {
+      widget.visible ? _giro.forward() : _giro.reverse();
+    }
+  }
+  @override
+  void dispose() { _giro.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: Key('memoria_${widget.nombre}'), onTap: widget.onTap,
+    child: AnimatedBuilder(animation: _giro, builder: (context, child) {
+      final t = Curves.easeInOut.transform(_giro.value);
+      final atras = t > 0.5;
+      return Transform(alignment: Alignment.center,
+        transform: Matrix4.identity()..setEntry(3, 2, 0.001)..rotateY(math.pi * t),
+        child: Container(decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(21),
+          color: widget.resuelta ? AppColors.naturaleza
+            : atras ? AppColors.recompensa : AppColors.juegos,
+          boxShadow: const [BoxShadow(color: Color(0x18005683),
+            blurRadius: 9, offset: Offset(0, 5))]),
+          child: Center(child: atras
+            ? Transform(alignment: Alignment.center,
+                transform: Matrix4.rotationY(math.pi),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(widget.resuelta ? Icons.check_circle : widget.icono,
+                      color: AppColors.texto, size: 34),
+                    const SizedBox(height: 8),
+                    Text(widget.nombre, style: const TextStyle(
+                      color: AppColors.texto, fontWeight: FontWeight.w900,
+                      fontSize: 18)),
+                  ]))
+            : const Icon(Icons.question_mark_rounded,
+                color: Colors.white, size: 50))),
+      );
+    }),
+  );
+}
