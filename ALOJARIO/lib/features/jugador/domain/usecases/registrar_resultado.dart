@@ -8,10 +8,14 @@ class RegistrarResultado {
     if (puntaje < 0 || puntaje > 5) throw ArgumentError('Puntaje inválido.');
     final jugador = repository.obtener();
     if (jugador == null) return;
-    repository.guardar(jugador.copyWith(
-      ultimoPuntaje: puntaje,
-      mejorPuntaje: puntaje > jugador.mejorPuntaje ? puntaje : jugador.mejorPuntaje,
-    ));
+    repository.guardar(
+      jugador.copyWith(
+        ultimoPuntaje: puntaje,
+        mejorPuntaje: puntaje > jugador.mejorPuntaje
+            ? puntaje
+            : jugador.mejorPuntaje,
+      ),
+    );
   }
 
   void mision() {

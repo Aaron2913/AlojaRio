@@ -12,17 +12,23 @@ class TriviaController extends ChangeNotifier {
   Pregunta? get actual => terminado ? null : preguntas[preguntaActual];
 
   void responder(int indice) {
-    if (terminado || respondido || indice < 0 || indice >= actual!.opciones.length) return;
+    if (terminado ||
+        respondido ||
+        indice < 0 ||
+        indice >= actual!.opciones.length)
+      return;
     respuestaElegida = indice;
     if (actual!.esCorrecta(indice)) puntaje++;
     notifyListeners();
   }
+
   void siguiente() {
     if (!respondido || terminado) return;
     preguntaActual++;
     respuestaElegida = null;
     notifyListeners();
   }
+
   void reiniciar() {
     preguntaActual = 0;
     puntaje = 0;

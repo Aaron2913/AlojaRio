@@ -24,25 +24,31 @@ class _SplashPageState extends State<SplashPage>
   void initState() {
     super.initState();
     _animation = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1100),
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
     )..repeat(reverse: true);
-    _flotar = Tween<double>(begin: -8, end: 8).animate(
-      CurvedAnimation(parent: _animation, curve: Curves.easeInOut),
-    );
+    _flotar = Tween<double>(
+      begin: -8,
+      end: 8,
+    ).animate(CurvedAnimation(parent: _animation, curve: Curves.easeInOut));
     _timer = Timer(const Duration(milliseconds: 2200), _irABienvenida);
   }
 
   void _irABienvenida() {
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 550),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        final j = AppDependencies.jugadorController.jugador;
-        return j == null ? const Bienvenida() : Inicio(nombre: j.nombre, personaje: j.personaje);
-      },
-      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-          FadeTransition(opacity: animation, child: child),
-    ));
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 550),
+        pageBuilder: (context, animation, secondaryAnimation) {
+          final j = AppDependencies.jugadorController.jugador;
+          return j == null
+              ? const Bienvenida()
+              : Inicio(nombre: j.nombre, personaje: j.personaje);
+        },
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
   }
 
   @override
@@ -64,27 +70,50 @@ class _SplashPageState extends State<SplashPage>
               children: [
                 AnimatedBuilder(
                   animation: _flotar,
-                  child: Image.asset('assets/imagenes/goti.png',
-                    height: 180, fit: BoxFit.contain,
-                    semanticLabel: 'Goti, guardián del agua'),
+                  child: Image.asset(
+                    'assets/imagenes/goti.png',
+                    height: 180,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Goti, guardián del agua',
+                  ),
                   builder: (context, child) => Transform.translate(
-                    offset: Offset(0, _flotar.value), child: child),
+                    offset: Offset(0, _flotar.value),
+                    child: child,
+                  ),
                 ),
                 const SizedBox(height: 25),
-                const Text('ALOJARIO', textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.azulOscuro,
-                    fontSize: 39, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                const SizedBox(height: 7),
-                const Text('GUARDIANES DEL AGUA DE LOJA',
+                const Text(
+                  'ALOJARIO',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
-                    color: AppColors.texto, letterSpacing: 1)),
+                  style: TextStyle(
+                    color: AppColors.azulOscuro,
+                    fontSize: 39,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'GUARDIANES DEL AGUA DE LOJA',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.texto,
+                    letterSpacing: 1,
+                  ),
+                ),
                 const SizedBox(height: 50),
-                const SizedBox(width: 34, height: 34,
-                  child: CircularProgressIndicator(strokeWidth: 3.5)),
+                const SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: CircularProgressIndicator(strokeWidth: 3.5),
+                ),
                 const SizedBox(height: 15),
-                const Text('Preparando tu aventura…',
-                  style: TextStyle(color: AppColors.azulOscuro, fontSize: 15)),
+                const Text(
+                  'Preparando tu aventura…',
+                  style: TextStyle(color: AppColors.azulOscuro, fontSize: 15),
+                ),
               ],
             ),
           ),

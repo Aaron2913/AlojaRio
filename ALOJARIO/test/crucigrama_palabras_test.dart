@@ -9,17 +9,32 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await AppDependencies.inicializar();
     await AppDependencies.jugadorController.seleccionar(
-      nombre: 'Prueba', personaje: 'Goti');
+      nombre: 'Prueba',
+      personaje: 'Goti',
+    );
   });
 
   testWidgets('Valida RIO sin esperar las otras dos palabras', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: CrucigramaPage()));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.ensureVisible(find.byKey(const Key('entrada_crucigrama')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('entrada_crucigrama')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(find.byKey(const Key('entrada_crucigrama')), 'rio');
-    await tester.ensureVisible(find.text('COMPROBAR ESTA PALABRA'));
+    await tester.scrollUntilVisible(
+      find.text('COMPROBAR ESTA PALABRA'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('COMPROBAR ESTA PALABRA'));
     await tester.pump(const Duration(milliseconds: 450));
+    await tester.scrollUntilVisible(
+      find.text('1 DE 3 PALABRAS  ·  +30 💧'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('1 DE 3 PALABRAS  ·  +30 💧'), findsOneWidget);
     expect(find.text('REINTENTAR GUARDADO'), findsNothing);
   });

@@ -7,6 +7,7 @@ abstract class JugadorCloudActions {
   Future<Map<String, dynamic>?> leerProgresoJuego(String juego);
   Future<void> guardarProgresoJuego(String juego, Map<String, dynamic> datos);
   Future<void> registrar({required String nombre, required String personaje});
+  Future<void> actualizarMascota(String personaje);
   Future<bool> completarActividad(String id, {int? puntaje});
   Future<ResultadoCompra> comprarAccesorio(String id);
   Future<bool> equiparAccesorio(String id);

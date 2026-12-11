@@ -13,7 +13,9 @@ import 'package:alojario/features/trivia/domain/usecases/obtener_preguntas.dart'
 class AppDependencies {
   AppDependencies._();
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabasePublicKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const supabasePublicKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
   static bool get usarSupabase =>
       supabaseUrl.isNotEmpty && supabasePublicKey.isNotEmpty;
   static String? errorInicializacion;
@@ -26,10 +28,7 @@ class AppDependencies {
   static Future<void> inicializar() async {
     try {
       if (usarSupabase) {
-        await Supabase.initialize(
-          url: supabaseUrl,
-          anonKey: supabasePublicKey,
-        );
+        await Supabase.initialize(url: supabaseUrl, anonKey: supabasePublicKey);
         final remote = SupabaseJugadorRepository(
           SupabaseJugadorDataSource(Supabase.instance.client),
         );

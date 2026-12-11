@@ -6,11 +6,13 @@ class GradientBackground extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFFE7F7FF), Colors.white, Color(0xFFD0F3FF)],
-    )),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFE7F7FF), Colors.white, Color(0xFFD0F3FF)],
+      ),
+    ),
     child: child,
   );
 }

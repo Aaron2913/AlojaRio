@@ -24,12 +24,14 @@ class OtorgarGotitas {
     if (jugador == null || jugador.recompensasCobradas.contains(actividad)) {
       return false;
     }
-    repository.guardar(jugador.copyWith(
-      gotitas: jugador.gotitas + cantidad,
-      puntosLiga: jugador.puntosLiga + cantidad,
-      estrellas: jugador.estrellas + 1,
-      recompensasCobradas: [...jugador.recompensasCobradas, actividad],
-    ));
+    repository.guardar(
+      jugador.copyWith(
+        gotitas: jugador.gotitas + cantidad,
+        puntosLiga: jugador.puntosLiga + cantidad,
+        estrellas: jugador.estrellas + 1,
+        recompensasCobradas: [...jugador.recompensasCobradas, actividad],
+      ),
+    );
     return true;
   }
 }

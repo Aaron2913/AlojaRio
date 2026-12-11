@@ -1,10 +1,18 @@
 /// Entidad del jugador independiente de Flutter y del almacenamiento.
 class Jugador {
-  const Jugador({required this.nombre, required this.personaje,
-    this.ultimoPuntaje = -1, this.mejorPuntaje = -1,
-    this.misionCompletada = false, this.gotitas = 0, this.puntosLiga = 0,
-    this.estrellas = 0, this.accesorioEquipado, this.accesorioEspalda,
-    this.recompensasCobradas = const [], this.accesorios = const [],
+  const Jugador({
+    required this.nombre,
+    required this.personaje,
+    this.ultimoPuntaje = -1,
+    this.mejorPuntaje = -1,
+    this.misionCompletada = false,
+    this.gotitas = 0,
+    this.puntosLiga = 0,
+    this.estrellas = 0,
+    this.accesorioEquipado,
+    this.accesorioEspalda,
+    this.recompensasCobradas = const [],
+    this.accesorios = const [],
     this.retosCompletados = const [],
   });
   final String nombre;
@@ -12,25 +20,40 @@ class Jugador {
   final int ultimoPuntaje;
   final int mejorPuntaje;
   final bool misionCompletada;
+
   /// Saldo gastable; nunca puede ser negativo.
   final int gotitas;
+
   /// Puntuación histórica; las compras no descuentan los puntos de liga.
   final int puntosLiga;
   final int estrellas;
+
   /// Accesorio de cabeza: sombrero, gorro o corona.
   final String? accesorioEquipado;
+
   /// Accesorio de espalda: mochila. Se equipa independientemente.
   final String? accesorioEspalda;
   final List<String> recompensasCobradas;
   final List<String> accesorios;
   final List<String> retosCompletados;
 
-  Jugador copyWith({String? nombre, String? personaje, int? ultimoPuntaje,
-    int? mejorPuntaje, bool? misionCompletada, int? gotitas,
-    int? puntosLiga, int? estrellas, String? accesorioEquipado,
-    bool quitarAccesorio = false, String? accesorioEspalda,
-    bool quitarAccesorioEspalda = false, List<String>? recompensasCobradas,
-    List<String>? accesorios, List<String>? retosCompletados}) => Jugador(
+  Jugador copyWith({
+    String? nombre,
+    String? personaje,
+    int? ultimoPuntaje,
+    int? mejorPuntaje,
+    bool? misionCompletada,
+    int? gotitas,
+    int? puntosLiga,
+    int? estrellas,
+    String? accesorioEquipado,
+    bool quitarAccesorio = false,
+    String? accesorioEspalda,
+    bool quitarAccesorioEspalda = false,
+    List<String>? recompensasCobradas,
+    List<String>? accesorios,
+    List<String>? retosCompletados,
+  }) => Jugador(
     nombre: nombre ?? this.nombre,
     personaje: personaje ?? this.personaje,
     ultimoPuntaje: ultimoPuntaje ?? this.ultimoPuntaje,
@@ -39,10 +62,18 @@ class Jugador {
     gotitas: gotitas ?? this.gotitas,
     puntosLiga: puntosLiga ?? this.puntosLiga,
     estrellas: estrellas ?? this.estrellas,
-    accesorioEquipado: quitarAccesorio ? null : (accesorioEquipado ?? this.accesorioEquipado),
-    accesorioEspalda: quitarAccesorioEspalda ? null : (accesorioEspalda ?? this.accesorioEspalda),
-    recompensasCobradas: List.unmodifiable(recompensasCobradas ?? this.recompensasCobradas),
+    accesorioEquipado: quitarAccesorio
+        ? null
+        : (accesorioEquipado ?? this.accesorioEquipado),
+    accesorioEspalda: quitarAccesorioEspalda
+        ? null
+        : (accesorioEspalda ?? this.accesorioEspalda),
+    recompensasCobradas: List.unmodifiable(
+      recompensasCobradas ?? this.recompensasCobradas,
+    ),
     accesorios: List.unmodifiable(accesorios ?? this.accesorios),
-    retosCompletados: List.unmodifiable(retosCompletados ?? this.retosCompletados),
+    retosCompletados: List.unmodifiable(
+      retosCompletados ?? this.retosCompletados,
+    ),
   );
 }

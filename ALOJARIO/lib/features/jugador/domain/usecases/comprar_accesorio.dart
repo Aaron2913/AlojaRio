@@ -14,13 +14,15 @@ class ComprarAccesorio {
     if (item == null || jugador == null) return ResultadoCompra.invalido;
     if (jugador.accesorios.contains(id)) return ResultadoCompra.yaComprado;
     if (jugador.gotitas < item.precio) return ResultadoCompra.saldoInsuficiente;
-    repository.guardar(jugador.copyWith(
-      gotitas: jugador.gotitas - item.precio,
-      accesorios: [...jugador.accesorios, id],
-      // La mochila no reemplaza el accesorio de cabeza.
-      accesorioEquipado: id == 'mochila' ? null : id,
-      accesorioEspalda: id == 'mochila' ? id : null,
-    ));
+    repository.guardar(
+      jugador.copyWith(
+        gotitas: jugador.gotitas - item.precio,
+        accesorios: [...jugador.accesorios, id],
+        // La mochila no reemplaza el accesorio de cabeza.
+        accesorioEquipado: id == 'mochila' ? null : id,
+        accesorioEspalda: id == 'mochila' ? id : null,
+      ),
+    );
     return ResultadoCompra.comprado;
   }
 }

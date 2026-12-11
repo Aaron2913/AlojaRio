@@ -6,7 +6,8 @@ import '../datasources/supabase_jugador_datasource.dart';
 
 /// Repositorio remoto: Supabase es la fuente de verdad del progreso.
 /// Solo se conserva una copia EN MEMORIA para pintar widgets sincronizados.
-class SupabaseJugadorRepository implements JugadorRepository, JugadorCloudActions {
+class SupabaseJugadorRepository
+    implements JugadorRepository, JugadorCloudActions {
   SupabaseJugadorRepository(this.datasource);
   final SupabaseJugadorDataSource datasource;
   Jugador? _cache;
@@ -16,7 +17,9 @@ class SupabaseJugadorRepository implements JugadorRepository, JugadorCloudAction
 
   @override
   void guardar(Jugador jugador) {
-    throw UnsupportedError('En modo Supabase use los casos de uso remotos asíncronos.');
+    throw UnsupportedError(
+      'En modo Supabase use los casos de uso remotos asíncronos.',
+    );
   }
 
   @override
@@ -27,14 +30,19 @@ class SupabaseJugadorRepository implements JugadorRepository, JugadorCloudAction
 
   Future<void> actualizar() async {
     final p = await datasource.perfil();
-    if (p == null) { _cache = null; return; }
+    if (p == null) {
+      _cache = null;
+      return;
+    }
     final actividades = await datasource.actividades();
     final inventario = await datasource.inventario();
     final completadas = actividades
-      .map((a) => a['activity_id'].toString()).toList();
+        .map((a) => a['activity_id'].toString())
+        .toList();
     final premiadas = actividades
-      .where((a) => (a['reward_amount'] as num? ?? 0) > 0)
-      .map((a) => a['activity_id'].toString()).toList();
+        .where((a) => (a['reward_amount'] as num? ?? 0) > 0)
+        .map((a) => a['activity_id'].toString())
+        .toList();
     _cache = Jugador(
       nombre: p['display_name'] as String? ?? '',
       personaje: p['mascot'] as String? ?? 'Goti',
@@ -61,8 +69,17 @@ class SupabaseJugadorRepository implements JugadorRepository, JugadorCloudAction
       datasource.guardarProgresoJuego(juego, datos);
 
   @override
-  Future<void> registrar({required String nombre, required String personaje}) async {
+  Future<void> registrar({
+    required String nombre,
+    required String personaje,
+  }) async {
     await datasource.registrar(nombre: nombre, personaje: personaje);
+    await actualizar();
+  }
+
+  @override
+  Future<void> actualizarMascota(String personaje) async {
+    await datasource.actualizarMascota(personaje);
     await actualizar();
   }
 
@@ -79,10 +96,14 @@ class SupabaseJugadorRepository implements JugadorRepository, JugadorCloudAction
     final estado = await datasource.comprar(id);
     await actualizar();
     switch (estado) {
-      case 'comprado': return ResultadoCompra.comprado;
-      case 'ya_comprado': return ResultadoCompra.yaComprado;
-      case 'saldo_insuficiente': return ResultadoCompra.saldoInsuficiente;
-      default: return ResultadoCompra.invalido;
+      case 'comprado':
+        return ResultadoCompra.comprado;
+      case 'ya_comprado':
+        return ResultadoCompra.yaComprado;
+      case 'saldo_insuficiente':
+        return ResultadoCompra.saldoInsuficiente;
+      default:
+        return ResultadoCompra.invalido;
     }
   }
 

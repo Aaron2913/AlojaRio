@@ -111,6 +111,11 @@ begin
     when 'mito_verdad' then 40
     when 'memoria_parejas' then 25
     when 'sopa_letras' then 20
+    when 'sopa_letras_nivel_1' then 15
+    when 'sopa_letras_nivel_2' then 20
+    when 'sopa_letras_nivel_3' then 25
+    when 'sopa_letras_nivel_4' then 30
+    when 'sopa_letras_nivel_5' then 35
     when 'crucigrama' then 30
     when 'clasifica_residuos' then 40
     when 'trivia_nivel_1' then 30
@@ -225,7 +230,9 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := (select auth.uid());
 begin
   if v_uid is null then raise exception 'Debes iniciar sesión'; end if;
-  if p_game_id not in ('sopa_letras','memoria_parejas','crucigrama','mito_verdad','trivia') then
+  if p_game_id not in ('sopa_letras','sopa_letras_nivel_1','sopa_letras_nivel_2',
+    'sopa_letras_nivel_3','sopa_letras_nivel_4','sopa_letras_nivel_5',
+    'memoria_parejas','crucigrama','mito_verdad','trivia') then
     raise exception 'Juego no permitido';
   end if;
   if p_progress is null or jsonb_typeof(p_progress) <> 'object' or

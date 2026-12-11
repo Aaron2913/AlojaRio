@@ -9,5 +9,6 @@ class JugadorRepositoryImpl implements JugadorRepository {
   @override
   Jugador? obtener() => datasource.leer()?.toEntity();
   @override
-  void guardar(Jugador jugador) => datasource.guardar(JugadorModel.fromEntity(jugador));
+  void guardar(Jugador jugador) =>
+      datasource.guardar(JugadorModel.fromEntity(jugador));
 }

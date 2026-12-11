@@ -20,8 +20,10 @@ class _MascotaGuiaState extends State<MascotaGuia>
   @override
   void initState() {
     super.initState();
-    _flotar = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
+    _flotar = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat(reverse: true);
   }
 
   @override
@@ -32,33 +34,69 @@ class _MascotaGuiaState extends State<MascotaGuia>
 
   @override
   Widget build(BuildContext context) {
-    final elegido = AppDependencies.jugadorController.jugador?.personaje ?? 'Goti';
-    return Semantics(label: '$elegido te acompaña: ${widget.mensaje}',
-      child: Row(children: [
-        AnimatedBuilder(animation: _flotar, builder: (context, child) =>
-          Transform.translate(offset: Offset(0, -5 * _flotar.value), child: child),
-          child: PersonajeEstilo(personaje: elegido,
-            ancho: widget.compacta ? 78 : 95,
-            alto: widget.compacta ? 84 : 105)),
-        const SizedBox(width: 10),
-        Expanded(child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
-          child: Container(key: ValueKey(widget.mensaje),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-            decoration: BoxDecoration(color: Colors.white,
-              borderRadius: BorderRadius.circular(21),
-              border: Border.all(color: AppColors.azulRio.withValues(alpha: 0.25))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('¡$elegido te acompaña!', style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w900,
-                  color: AppColors.azulOscuro)),
-                const SizedBox(height: 4),
-                Text(widget.mensaje, style: const TextStyle(fontSize: 14,
-                  height: 1.25, fontWeight: FontWeight.w700,
-                  color: AppColors.texto)),
-              ]))),
-        ),
-      ]));
+    final elegido =
+        AppDependencies.jugadorController.jugador?.personaje ?? 'Goti';
+    return Semantics(
+      label: '$elegido te acompaña: ${widget.mensaje}',
+      child: Row(
+        children: [
+          AnimatedBuilder(
+            animation: _flotar,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, -5 * _flotar.value),
+              child: child,
+            ),
+            child: PersonajeEstilo(
+              personaje: elegido,
+              ancho: widget.compacta ? 78 : 95,
+              alto: widget.compacta ? 84 : 105,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              child: Container(
+                key: ValueKey(widget.mensaje),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(21),
+                  border: Border.all(
+                    color: AppColors.azulRio.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '¡$elegido te acompaña!',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.azulOscuro,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.mensaje,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.texto,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

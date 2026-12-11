@@ -14,12 +14,19 @@ void main() {
     await controller.seleccionar(nombre: 'Lu', personaje: 'Goti');
     await controller.otorgar(actividad: 'm1', cantidad: 90);
     await controller.comprar('sombrero');
+    await controller.completarReto('sopa_letras_nivel_1', premio: 15);
+    await controller.cambiarMascota('Tuga');
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final nuevo = JugadorMemoryDataSource();
     await nuevo.cargar();
     expect(nuevo.leer()?.toEntity().nombre, 'Lu');
-    expect(nuevo.leer()?.toEntity().gotitas, 25);
+    expect(nuevo.leer()?.toEntity().gotitas, 40);
     expect(nuevo.leer()?.toEntity().accesorios, contains('sombrero'));
+    expect(nuevo.leer()?.toEntity().personaje, 'Tuga');
+    expect(
+      nuevo.leer()?.toEntity().retosCompletados,
+      contains('sopa_letras_nivel_1'),
+    );
     controller.dispose();
   });
 }

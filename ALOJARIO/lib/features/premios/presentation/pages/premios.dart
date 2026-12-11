@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:alojario/features/premios/domain/usecases/evaluar_medallas.dart';
 
@@ -29,21 +28,14 @@ class Premios extends StatelessWidget {
         children: [
           SizedBox(height: 20),
 
-          Icon(
-            Icons.emoji_events,
-            size: 100,
-            color: Colors.amber,
-          ),
+          Icon(Icons.emoji_events, size: 100, color: Colors.amber),
 
           SizedBox(height: 20),
 
           Text(
             '¡Mis recompensas!',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           ),
 
           SizedBox(height: 15),
@@ -65,9 +57,7 @@ class Premios extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 17,
-              color: misionCompletada
-                  ? Colors.green
-                  : Colors.grey,
+              color: misionCompletada ? Colors.green : Colors.grey,
             ),
           ),
 
@@ -76,20 +66,12 @@ class Premios extends StatelessWidget {
           // PRIMERA MEDALLA
           Card(
             child: ListTile(
-              leading: Icon(
-                Icons.water_drop,
-                size: 45,
-                color: Colors.blue,
-              ),
+              leading: Icon(Icons.water_drop, size: 45, color: Colors.blue),
               title: Text('Guardián del Agua'),
               subtitle: Text('Completa una trivia del agua'),
               trailing: Icon(
-                medallas[0].desbloqueada
-                    ? Icons.check_circle
-                    : Icons.lock,
-                color: medallas[0].desbloqueada
-                    ? Colors.green
-                    : Colors.grey,
+                medallas[0].desbloqueada ? Icons.check_circle : Icons.lock,
+                color: medallas[0].desbloqueada ? Colors.green : Colors.grey,
               ),
             ),
           ),
@@ -99,20 +81,12 @@ class Premios extends StatelessWidget {
           // SEGUNDA MEDALLA
           Card(
             child: ListTile(
-              leading: Icon(
-                Icons.star,
-                size: 45,
-                color: Colors.amber,
-              ),
+              leading: Icon(Icons.star, size: 45, color: Colors.amber),
               title: Text('Experto en Trivia'),
               subtitle: Text('Consigue 3 respuestas correctas'),
               trailing: Icon(
-                medallas[1].desbloqueada
-                    ? Icons.check_circle
-                    : Icons.lock,
-                color: medallas[1].desbloqueada
-                    ? Colors.green
-                    : Colors.grey,
+                medallas[1].desbloqueada ? Icons.check_circle : Icons.lock,
+                color: medallas[1].desbloqueada ? Colors.green : Colors.grey,
               ),
             ),
           ),
@@ -122,22 +96,12 @@ class Premios extends StatelessWidget {
           // TERCERA MEDALLA
           Card(
             child: ListTile(
-              leading: Icon(
-                Icons.emoji_events,
-                size: 45,
-                color: Colors.orange,
-              ),
+              leading: Icon(Icons.emoji_events, size: 45, color: Colors.orange),
               title: Text('Héroe del Río'),
-              subtitle: Text(
-                'Responde las 5 preguntas correctamente',
-              ),
+              subtitle: Text('Responde las 5 preguntas correctamente'),
               trailing: Icon(
-                medallas[2].desbloqueada
-                    ? Icons.check_circle
-                    : Icons.lock,
-                color: medallas[2].desbloqueada
-                    ? Colors.green
-                    : Colors.grey,
+                medallas[2].desbloqueada ? Icons.check_circle : Icons.lock,
+                color: medallas[2].desbloqueada ? Colors.green : Colors.grey,
               ),
             ),
           ),
@@ -153,16 +117,10 @@ class Premios extends StatelessWidget {
                 color: Colors.teal,
               ),
               title: Text('Protector del Río'),
-              subtitle: Text(
-                'Completa la misión Limpia el Río',
-              ),
+              subtitle: Text('Completa la misión Limpia el Río'),
               trailing: Icon(
-                misionCompletada
-                    ? Icons.check_circle
-                    : Icons.lock,
-                color: misionCompletada
-                    ? Colors.green
-                    : Colors.grey,
+                misionCompletada ? Icons.check_circle : Icons.lock,
+                color: misionCompletada ? Colors.green : Colors.grey,
               ),
             ),
           ),

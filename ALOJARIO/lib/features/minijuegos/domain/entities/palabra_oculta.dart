@@ -5,3 +5,18 @@ class PalabraOculta {
   final String texto;
   final List<int> posiciones;
 }
+
+class NivelSopaLetras {
+  const NivelSopaLetras({
+    required this.numero,
+    required this.filas,
+    required this.objetivos,
+    required this.descripcion,
+  });
+  final int numero;
+  final List<String> filas;
+  final List<PalabraOculta> objetivos;
+  final String descripcion;
+  int get tamano => filas.length;
+  String get actividadId => 'sopa_letras_nivel_$numero';
+}

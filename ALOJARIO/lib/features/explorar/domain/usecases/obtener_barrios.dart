@@ -1,5 +1,6 @@
 import '../entities/barrio.dart';
 import '../repositories/barrio_repository.dart';
+
 class ObtenerBarrios {
   const ObtenerBarrios(this._repository);
   final BarrioRepository _repository;

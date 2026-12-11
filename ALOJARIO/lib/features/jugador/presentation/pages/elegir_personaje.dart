@@ -48,9 +48,11 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('No se pudo guardar el perfil. Comprueba tu conexión.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo guardar el perfil. Comprueba tu conexión.'),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _confirmando = false);
     }
@@ -58,7 +60,9 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
 
   @override
   Widget build(BuildContext context) {
-    final otros = personajes.keys.where((nombre) => nombre != personaje).toList();
+    final otros = personajes.keys
+        .where((nombre) => nombre != personaje)
+        .toList();
     return Scaffold(
       backgroundColor: AppColors.crema,
       body: SafeArea(
@@ -68,98 +72,138 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
             child: SizedBox(
               height: constraints.maxHeight < 810 ? 810 : constraints.maxHeight,
               child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      right: -100,
-                      top: -95,
-                      child: Container(
-                        width: 218, height: 218,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0xFFD6F5F7),
-                        ),
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    right: -100,
+                    top: -95,
+                    child: Container(
+                      width: 218,
+                      height: 218,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFFD6F5F7),
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 14),
-                        Row(children: [
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
                           IconButton(
                             onPressed: () => Navigator.pop(context),
                             tooltip: 'Regresar',
-                            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                                color: AppColors.azulOscuro, size: 20),
+                            icon: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: AppColors.azulOscuro,
+                              size: 20,
+                            ),
                           ),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 19, vertical: 11),
-                            decoration: BoxDecoration(color: Colors.white,
-                                borderRadius: BorderRadius.circular(22)),
-                            child: const Text('PASO 2 DE 2',
-                                style: TextStyle(color: AppColors.azulOscuro,
-                                    fontSize: 12, fontWeight: FontWeight.w900)),
+                              horizontal: 19,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: const Text(
+                              'PASO 2 DE 2',
+                              style: TextStyle(
+                                color: AppColors.azulOscuro,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
                           ),
-                        ]),
-                        const SizedBox(height: 26),
-                        const Text('¡Elige tu\ncompañero!',
-                            style: TextStyle(fontSize: 37, height: 1.07,
-                                color: AppColors.texto, fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 10),
-                        const Text('¿Quién te acompañará a salvar el río?',
-                            style: TextStyle(fontSize: 14,
-                                color: AppColors.azulOscuro)),
-                        const SizedBox(height: 29),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 240),
-                          child: _tarjetaPrincipal(personaje),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+                      const Text(
+                        '¡Elige tu\ncompañero!',
+                        style: TextStyle(
+                          fontSize: 37,
+                          height: 1.07,
+                          color: AppColors.texto,
+                          fontWeight: FontWeight.w900,
                         ),
-                        const SizedBox(height: 17),
-                        Row(children: [
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        '¿Quién te acompañará a salvar el río?',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.azulOscuro,
+                        ),
+                      ),
+                      const SizedBox(height: 29),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 240),
+                        child: _tarjetaPrincipal(personaje),
+                      ),
+                      const SizedBox(height: 17),
+                      Row(
+                        children: [
                           Expanded(child: _tarjetaPequena(otros[0])),
                           const SizedBox(width: 12),
                           Expanded(child: _tarjetaPequena(otros[1])),
-                        ]),
-                        const SizedBox(height: 19),
-                        Center(child: Container(
+                        ],
+                      ),
+                      const SizedBox(height: 19),
+                      Center(
+                        child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 12),
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFE2FBF2),
                             borderRadius: BorderRadius.circular(25),
                           ),
-                          child: const Text('✓ PUEDES CAMBIARLO DESPUÉS',
-                              style: TextStyle(fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.azulOscuro)),
-                        )),
-                        const Spacer(),
-                        const SizedBox(height: 28),
-                        SizedBox(
-                          height: 60, width: double.infinity,
-                          child: ElevatedButton(
-                            key: const Key('confirmar_companero'),
-                            onPressed: _confirmando ? null : _confirmar,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.azulRio,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(23),
-                              ),
+                          child: const Text(
+                            '✓ PUEDES CAMBIARLO DESPUÉS',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.azulOscuro,
                             ),
-                            child: Text('¡VAMOS, ${personaje.toUpperCase()}!',
-                                style: const TextStyle(fontSize: 17,
-                                    fontWeight: FontWeight.w900)),
                           ),
                         ),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                      const Spacer(),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        height: 60,
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          key: const Key('confirmar_companero'),
+                          onPressed: _confirmando ? null : _confirmar,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.azulRio,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(23),
+                            ),
+                          ),
+                          child: Text(
+                            '¡VAMOS, ${personaje.toUpperCase()}!',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -177,50 +221,77 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
     child: Container(
       height: 220,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        Container(
-          width: 146, height: 146,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: fondos[nombre],
-              shape: BoxShape.circle),
-          child: Image.asset(personajes[nombre]!,
-              height: 119, width: 119, fit: BoxFit.contain),
-        ),
-        const SizedBox(width: 9),
-        Expanded(child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(nombre.toUpperCase(),
-                  style: const TextStyle(fontSize: 29,
+      child: Row(
+        children: [
+          Container(
+            width: 146,
+            height: 146,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: fondos[nombre],
+              shape: BoxShape.circle,
+            ),
+            child: Image.asset(
+              personajes[nombre]!,
+              height: 119,
+              width: 119,
+              fit: BoxFit.contain,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    nombre.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 29,
                       color: AppColors.azulOscuro,
-                      fontWeight: FontWeight.w900)),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 9, vertical: 8),
-              decoration: BoxDecoration(color: AppColors.recompensa,
-                  borderRadius: BorderRadius.circular(18)),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('MI FAVORITO ★',
-                    style: TextStyle(fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.recompensa,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'MI FAVORITO ★',
+                      style: TextStyle(
+                        fontSize: 12,
                         color: AppColors.texto,
-                        fontWeight: FontWeight.w900)),
-              ),
-            ),
-            const SizedBox(height: 13),
-            const Text('¡Vamos juntos!',
-                style: TextStyle(fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 13),
+                const Text(
+                  '¡Vamos juntos!',
+                  style: TextStyle(
+                    fontSize: 13,
                     color: AppColors.azulOscuro,
-                    fontWeight: FontWeight.w800)),
-          ],
-        )),
-      ]),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
@@ -237,17 +308,29 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 95, height: 95,
+              width: 95,
+              height: 95,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: fondos[nombre],
-                  shape: BoxShape.circle),
-              child: Image.asset(personajes[nombre]!,
-                  width: 78, height: 78, fit: BoxFit.contain),
+              decoration: BoxDecoration(
+                color: fondos[nombre],
+                shape: BoxShape.circle,
+              ),
+              child: Image.asset(
+                personajes[nombre]!,
+                width: 78,
+                height: 78,
+                fit: BoxFit.contain,
+              ),
             ),
             const SizedBox(height: 10),
-            Text(nombre.toUpperCase(),
-                style: const TextStyle(fontSize: 18,
-                    color: AppColors.texto, fontWeight: FontWeight.w900)),
+            Text(
+              nombre.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 18,
+                color: AppColors.texto,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
           ],
         ),
       ),
