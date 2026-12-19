@@ -1,3 +1,5 @@
+import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
+import 'package:alojario/core/error/app_exception.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -5,36 +7,63 @@ import 'package:alojario/core/widgets/figma_page.dart';
 import 'package:alojario/core/widgets/personaje_estilo.dart';
 
 class PerfilJugadorPage extends StatefulWidget {
-  const PerfilJugadorPage({super.key});
+  const PerfilJugadorPage({super.key, this.control});
+  final JugadorController? control;
 
   @override
   State<PerfilJugadorPage> createState() => _PerfilJugadorPageState();
 }
 
 class _PerfilJugadorPageState extends State<PerfilJugadorPage> {
+  JugadorController get _control =>
+      widget.control ?? AppDependencies.jugadorController;
   late String _seleccion;
   bool _guardando = false;
 
   @override
   void initState() {
     super.initState();
-    _seleccion = AppDependencies.jugadorController.jugador?.personaje ?? 'Goti';
+    _seleccion = _control.jugador?.personaje ?? 'Goti';
+  }
+
+  Future<void> _actualizar() async {
+    if (_guardando) return;
+    setState(() => _guardando = true);
+    final control = _control;
+    try {
+      await control.recargar();
+      if (!mounted) return;
+      _seleccion = control.jugador?.personaje ?? _seleccion;
+      avisoAlojario(context, 'Tu perfil está actualizado.');
+    } catch (error) {
+      if (mounted) {
+        avisoAlojario(
+          context,
+          AppException.mensaje(error, 'No se pudo actualizar tu perfil.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
   }
 
   Future<void> _confirmar() async {
-    final anterior = AppDependencies.jugadorController.jugador?.personaje;
+    final anterior = _control.jugador?.personaje;
     if (_guardando || anterior == _seleccion) return;
     setState(() => _guardando = true);
     try {
-      await AppDependencies.jugadorController.cambiarMascota(_seleccion);
+      await _control.cambiarMascota(_seleccion);
       if (!mounted) return;
       avisoAlojario(context, '¡Tu nuevo compañero ya está contigo!');
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _seleccion = anterior ?? 'Goti');
       avisoAlojario(
         context,
-        'No se pudo guardar el cambio. Revisa tu conexión.',
+        AppException.mensaje(
+          error,
+          'No se pudo guardar el cambio. Inténtalo de nuevo.',
+        ),
       );
     } finally {
       if (mounted) setState(() => _guardando = false);
@@ -43,12 +72,30 @@ class _PerfilJugadorPageState extends State<PerfilJugadorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final jugador = AppDependencies.jugadorController.jugador;
+    final jugador = _control.jugador;
     return AlojarioPage(
       titulo: 'Mi perfil',
       subtitulo: jugador?.nombre ?? 'Guardián del agua',
       pestanaActiva: 3,
       children: [
+        ListTile(
+          leading: Icon(
+            _control.conectadoANube
+                ? Icons.cloud_outlined
+                : Icons.phone_android,
+          ),
+          title: Text(_control.conectadoANube ? 'Supabase' : 'DEMO local'),
+          subtitle: Text(
+            _control.conectadoANube
+                ? 'Progreso de tu sesión'
+                : 'Guardado solo en este dispositivo',
+          ),
+          trailing: IconButton(
+            tooltip: 'Actualizar perfil',
+            onPressed: _guardando ? null : _actualizar,
+            icon: const Icon(Icons.refresh),
+          ),
+        ),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
           child: PersonajeEstilo(

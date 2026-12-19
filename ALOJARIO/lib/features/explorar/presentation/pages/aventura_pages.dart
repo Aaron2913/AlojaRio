@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:alojario/features/retos/domain/reto_sector.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/widgets/figma_page.dart';
@@ -118,10 +119,16 @@ class ExploraZonasPage extends StatelessWidget {
 class SectorTebaidaPage extends StatelessWidget {
   const SectorTebaidaPage({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppDependencies.jugadorController,
+    builder: (context, _) => _contenido(context),
+  );
+
+  Widget _contenido(BuildContext context) {
     final control = AppDependencies.jugadorController;
-    const tareas = ['reto_descubre', 'reto_recoge', 'reto_album', 'reto_ayuda'];
-    final completos = tareas.where(control.completo).length;
+    final completos = RetoSector.requisitos
+        .where((reto) => control.completo(reto.id))
+        .length;
     return AlojarioPage(
       titulo: 'Parque La Tebaida',
       barraInferior: true,
@@ -208,7 +215,12 @@ class SectorTebaidaPage extends StatelessWidget {
 class MapaMisionesPage extends StatelessWidget {
   const MapaMisionesPage({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppDependencies.jugadorController,
+    builder: (context, _) => _contenido(context),
+  );
+
+  Widget _contenido(BuildContext context) {
     final c = AppDependencies.jugadorController;
     return AlojarioPage(
       titulo: 'Mapa de misiones',
@@ -222,7 +234,7 @@ class MapaMisionesPage extends StatelessWidget {
               const Icon(Icons.route, size: 100, color: AppColors.texto),
               const SizedBox(height: 8),
               Text(
-                c.completo('mision_zona_sur')
+                c.completo(RetoSector.mision.id)
                     ? '✓ TEBAIDA COMPLETADA'
                     : 'TEBAIDA · EN PROGRESO',
                 style: const TextStyle(
@@ -246,23 +258,7 @@ class MapaMisionesPage extends StatelessWidget {
           titulo: 'MAPA MÁGICO',
           descripcion: 'Recorre las tres paradas del río',
           icono: Icons.map_outlined,
-          onTap: () async {
-            final resultado = await abrirPagina<bool>(
-              context,
-              const MapaMagico(),
-            );
-            if (resultado == true)
-              AppDependencies.jugadorController.completarMision().catchError((
-                Object error,
-              ) {
-                if (context.mounted)
-                  avisoAlojario(
-                    context,
-                    'No se guardó la misión. Comprueba la conexión.',
-                  );
-                return false;
-              });
-          },
+          onTap: () => abrirPagina<void>(context, const MapaMagico()),
         ),
         const SizedBox(height: 15),
         const AlojarioCard(
@@ -285,8 +281,15 @@ class MapaMisionesPage extends StatelessWidget {
 class RetoDelSectorPage extends StatelessWidget {
   const RetoDelSectorPage({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppDependencies.jugadorController,
+    builder: (context, _) => _contenido(context),
+  );
+
+  Widget _contenido(BuildContext context) {
     final c = AppDependencies.jugadorController;
+    String premio(RetoSector reto) =>
+        c.completo(reto.id) ? 'Completado ✓' : '+${reto.premio} 💧';
     return AlojarioPage(
       titulo: 'Reto del sector',
       barraInferior: true,
@@ -318,22 +321,19 @@ class RetoDelSectorPage extends StatelessWidget {
         const SizedBox(height: 18),
         TarjetaAccion(
           titulo: '¡Conoce el río!',
-          descripcion:
-              'Explora sus orillas · +30 💧 ${c.completo('reto_descubre') ? '✓' : ''}',
+          descripcion: 'Explora sus orillas · ${premio(RetoSector.descubre)}',
           icono: Icons.map,
           onTap: () => abrirPagina(context, const DescubreElementosPage()),
         ),
         TarjetaAccion(
           titulo: '¡Encuentra criaturas!',
-          descripcion:
-              'Descubre la vida · +30 💧 ${c.completo('reto_album') ? '✓' : ''}',
+          descripcion: 'Descubre la vida · ${premio(RetoSector.album)}',
           icono: Icons.pets,
           onTap: () => abrirPagina(context, const AlbumNaturalezaPage()),
         ),
         TarjetaAccion(
           titulo: '¡Protege el agua!',
-          descripcion:
-              'Una misión ecológica · +30 💧 ${c.completo('reto_recoge') ? '✓' : ''}',
+          descripcion: 'Una misión ecológica · ${premio(RetoSector.recoge)}',
           icono: Icons.recycling,
           onTap: () => abrirPagina(context, const RecogeYLimpiaPage()),
         ),
@@ -438,8 +438,9 @@ class _ViajeAlPasadoPageState extends State<ViajeAlPasadoPage> {
               AppDependencies.jugadorController
                   .completarReto('viaje_pasado')
                   .catchError((Object error) {
-                    if (context.mounted)
+                    if (context.mounted) {
                       avisoAlojario(context, 'No se guardó el avance.');
+                    }
                     return false;
                   });
               avisoAlojario(context, '¡Has conocido tres momentos del río!');

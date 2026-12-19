@@ -50,7 +50,7 @@ class AlojarioPage extends StatelessWidget {
               children: [
                 if (Navigator.of(context).canPop()) ...[
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(
                       Icons.arrow_back_ios_new,
                       color: AppColors.texto,
@@ -60,7 +60,8 @@ class AlojarioPage extends StatelessWidget {
                   const SizedBox(width: 3),
                 ],
                 const Spacer(),
-                if (mostrarSaldo) const SaldoGotitas(),
+                if (mostrarSaldo)
+                  const Flexible(flex: 4, child: SaldoGotitas()),
               ],
             ),
             const SizedBox(height: 14),
@@ -223,7 +224,7 @@ class TarjetaAccion extends StatelessWidget {
   });
   final String titulo, descripcion;
   final IconData icono;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color color;
   final Widget? trailing;
   @override

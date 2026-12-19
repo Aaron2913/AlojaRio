@@ -16,14 +16,14 @@ abstract final class NivelesLocalDataSource {
     [
       PreguntaNivel(
         '¿Por qué cuidamos el agua?',
-        ['Protege la vida', 'Cambia el clima', 'Hace ruido'],
-        0,
+        ['Cambia el clima', 'Hace ruido', 'Protege la vida'],
+        2,
         'El agua es esencial para todos los seres vivos.',
       ),
       PreguntaNivel(
         '¿Qué haces con una botella vacía?',
-        ['La reciclo', 'La dejo en el río', 'La entierro'],
-        0,
+        ['La dejo en el río', 'La reciclo', 'La entierro'],
+        1,
         'Separar residuos facilita su recuperación.',
       ),
       PreguntaNivel(
@@ -34,8 +34,8 @@ abstract final class NivelesLocalDataSource {
       ),
       PreguntaNivel(
         '¿Qué necesitan los peces?',
-        ['Agua limpia', 'Aceite', 'Basura'],
-        0,
+        ['Aceite', 'Basura', 'Agua limpia'],
+        2,
         'El agua limpia mantiene sano el hábitat.',
       ),
       PreguntaNivel(
@@ -48,8 +48,8 @@ abstract final class NivelesLocalDataSource {
     [
       PreguntaNivel(
         '¿Qué animal vive en el río?',
-        ['Un pez', 'Un camello', 'Un león'],
-        0,
+        ['Un camello', 'Un pez', 'Un león'],
+        1,
         'Los peces respiran en el agua.',
       ),
       PreguntaNivel(
@@ -60,20 +60,20 @@ abstract final class NivelesLocalDataSource {
       ),
       PreguntaNivel(
         '¿Dónde va el papel usado?',
-        ['Al reciclaje', 'Al río', 'Al suelo'],
-        0,
+        ['Al río', 'Al reciclaje', 'Al suelo'],
+        1,
         'Puede convertirse en fibra nueva.',
       ),
       PreguntaNivel(
         '¿Qué río es emblemático de Loja?',
-        ['Malacatos', 'Amazonas', 'Guayas'],
-        0,
+        ['Amazonas', 'Guayas', 'Malacatos'],
+        2,
         'Exploramos el río Malacatos.',
       ),
       PreguntaNivel(
         '¿Por qué reciclar?',
-        ['Recupera materiales', 'Produce basura', 'Ensucia'],
-        0,
+        ['Produce basura', 'Ensucia', 'Recupera materiales'],
+        2,
         'Reduce residuos y extracción de recursos.',
       ),
       PreguntaNivel(
@@ -86,8 +86,8 @@ abstract final class NivelesLocalDataSource {
     [
       PreguntaNivel(
         '¿Qué es una cuenca?',
-        ['Zona drenada por ríos', 'Una bolsa', 'Una montaña seca'],
-        0,
+        ['Una bolsa', 'Zona drenada por ríos', 'Una montaña seca'],
+        1,
         'Incluye cauces que llevan agua al mismo lugar.',
       ),
       PreguntaNivel(
@@ -98,26 +98,26 @@ abstract final class NivelesLocalDataSource {
       ),
       PreguntaNivel(
         '¿Qué evita la erosión?',
-        ['Raíces', 'Basura', 'Contaminantes'],
-        0,
+        ['Basura', 'Contaminantes', 'Raíces'],
+        2,
         'Las raíces sujetan el suelo de las orillas.',
       ),
       PreguntaNivel(
         '¿Qué residuos separas primero?',
-        ['Por su material', 'Por su tamaño', 'Por su edad'],
-        0,
+        ['Por su tamaño', 'Por su material', 'Por su edad'],
+        1,
         'El material determina el tratamiento adecuado.',
       ),
       PreguntaNivel(
         '¿Cómo ayuda un árbol al río?',
-        ['Sombras y raíces', 'Deja aceite', 'Quita oxígeno'],
-        0,
+        ['Deja aceite', 'Quita oxígeno', 'Sombras y raíces'],
+        2,
         'Reduce sedimentos y protege la ribera.',
       ),
       PreguntaNivel(
         '¿Qué contaminan aceites usados?',
-        ['Suelo y agua', 'Solo el cielo', 'Nada'],
-        0,
+        ['Solo el cielo', 'Suelo y agua', 'Nada'],
+        1,
         'Deben llevarse a recepción especial.',
       ),
       PreguntaNivel(
@@ -136,20 +136,20 @@ abstract final class NivelesLocalDataSource {
       ),
       PreguntaNivel(
         '¿Qué indica variedad de peces?',
-        ['Mejor salud del río', 'Más basura', 'Menos oxígeno'],
-        0,
+        ['Más basura', 'Mejor salud del río', 'Menos oxígeno'],
+        1,
         'Una comunidad diversa suele indicar mejor ambiente.',
       ),
       PreguntaNivel(
         '¿Qué reduce microplásticos?',
-        ['Evitar plásticos innecesarios', 'Quemarlos', 'Lanzarlos al río'],
-        0,
+        ['Quemarlos', 'Lanzarlos al río', 'Evitar plásticos innecesarios'],
+        2,
         'Reducir su uso evita fragmentos persistentes.',
       ),
       PreguntaNivel(
         '¿Qué evalúa el monitoreo?',
-        ['Cambios ambientales', 'Solo colores', 'Precios'],
-        0,
+        ['Solo colores', 'Cambios ambientales', 'Precios'],
+        1,
         'Permite comprobar si las acciones funcionan.',
       ),
       PreguntaNivel(
@@ -160,14 +160,14 @@ abstract final class NivelesLocalDataSource {
       ),
       PreguntaNivel(
         '¿Qué es economía circular?',
-        ['Reutilizar materiales', 'Usar una sola vez', 'Enterrar residuos'],
-        0,
+        ['Usar una sola vez', 'Enterrar residuos', 'Reutilizar materiales'],
+        2,
         'Busca mantener productos y materiales en uso.',
       ),
       PreguntaNivel(
         '¿Qué hace un corredor ecológico?',
-        ['Conecta hábitats', 'Aísla especies', 'Contamina'],
-        0,
+        ['Aísla especies', 'Contamina', 'Conecta hábitats'],
+        2,
         'Permite movimientos y mantiene diversidad.',
       ),
       PreguntaNivel(
@@ -180,20 +180,20 @@ abstract final class NivelesLocalDataSource {
     [
       PreguntaNivel(
         '¿Qué diferencia contaminación puntual?',
-        ['Fuente identificable', 'Origen desconocido', 'Ausencia total'],
-        0,
+        ['Origen desconocido', 'Fuente identificable', 'Ausencia total'],
+        1,
         'Una descarga o tubería puede ser identificable.',
       ),
       PreguntaNivel(
         '¿Qué relación hay entre cauces y cuencas?',
-        ['Cauces forman parte de cuencas', 'Son opuestos', 'No se relacionan'],
-        0,
+        ['Son opuestos', 'No se relacionan', 'Cauces forman parte de cuencas'],
+        2,
         'Las cuencas reúnen distintos cauces hacia una salida.',
       ),
       PreguntaNivel(
         '¿Qué evidencia calidad del agua?',
-        ['Indicadores biológicos y físicos', 'Solo el tamaño', 'Solo el color'],
-        0,
+        ['Solo el tamaño', 'Indicadores biológicos y físicos', 'Solo el color'],
+        1,
         'Se usan varios parámetros para evaluar salud.',
       ),
       PreguntaNivel(
@@ -204,14 +204,14 @@ abstract final class NivelesLocalDataSource {
       ),
       PreguntaNivel(
         '¿Cómo reducir vertidos persistentes?',
-        ['Priorizar prevención', 'Aumentar consumo', 'Ocultar residuos'],
-        0,
+        ['Aumentar consumo', 'Priorizar prevención', 'Ocultar residuos'],
+        1,
         'La prevención evita sustancias en el ambiente.',
       ),
       PreguntaNivel(
         '¿Qué permite la participación comunitaria?',
-        ['Acciones sostenidas', 'Menos conocimiento', 'Daños mayores'],
-        0,
+        ['Menos conocimiento', 'Daños mayores', 'Acciones sostenidas'],
+        2,
         'La comunidad vigila y cuida el territorio.',
       ),
       PreguntaNivel(
@@ -223,17 +223,17 @@ abstract final class NivelesLocalDataSource {
       PreguntaNivel(
         '¿Qué estrategia jerarquiza residuos?',
         [
-          'Reducir, reutilizar, reciclar',
           'Quemar, tirar, ocultar',
           'Comprar, desechar, repetir',
+          'Reducir, reutilizar, reciclar',
         ],
-        0,
+        2,
         'Reducir genera el menor impacto.',
       ),
       PreguntaNivel(
         '¿Cómo protege el río el uso responsable?',
-        ['Reduce presión y residuos', 'Aumenta consumo', 'Quita vegetación'],
-        0,
+        ['Aumenta consumo', 'Reduce presión y residuos', 'Quita vegetación'],
+        1,
         'Disminuye extracción y contaminación.',
       ),
       PreguntaNivel(

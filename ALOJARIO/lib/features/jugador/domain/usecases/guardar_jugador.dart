@@ -1,26 +1,26 @@
-import '../entities/jugador.dart';
 import '../repositories/jugador_repository.dart';
 
 class GuardarJugador {
   const GuardarJugador(this.repository);
   final JugadorRepository repository;
+  static const maximo = 24;
 
-  void call({required String nombre, required String personaje}) {
+  static bool apodoValido(String nombre) {
     final limpio = nombre.trim();
-    if (limpio.isEmpty) throw ArgumentError('El nombre no puede estar vacío.');
-    final anterior = repository.obtener();
-    repository.guardar(
-      Jugador(
-        nombre: limpio,
-        personaje: personaje,
-        ultimoPuntaje: anterior?.ultimoPuntaje ?? -1,
-        mejorPuntaje: anterior?.mejorPuntaje ?? -1,
-        misionCompletada: anterior?.misionCompletada ?? false,
-        gotitas: anterior?.gotitas ?? 0,
-        recompensasCobradas: List.unmodifiable(
-          anterior?.recompensasCobradas ?? const <String>[],
-        ),
-      ),
-    );
+    return limpio.isNotEmpty &&
+        limpio.runes.length <= maximo &&
+        !RegExp(r'[\x00-\x1F\x7F]').hasMatch(limpio);
+  }
+
+  static void validarMascota(String personaje) {
+    if (!const {'Goti', 'Tuga', 'Coli'}.contains(personaje)) {
+      throw ArgumentError('Compañero no válido');
+    }
+  }
+
+  Future<void> call({required String nombre, required String personaje}) async {
+    if (!apodoValido(nombre)) throw ArgumentError('Apodo no válido');
+    validarMascota(personaje);
+    await repository.registrar(nombre: nombre.trim(), personaje: personaje);
   }
 }

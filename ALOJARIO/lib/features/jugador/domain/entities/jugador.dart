@@ -1,3 +1,5 @@
+import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
+
 /// Entidad del jugador independiente de Flutter y del almacenamiento.
 class Jugador {
   const Jugador({
@@ -5,7 +7,7 @@ class Jugador {
     required this.personaje,
     this.ultimoPuntaje = -1,
     this.mejorPuntaje = -1,
-    this.misionCompletada = false,
+    bool misionCompletada = false,
     this.gotitas = 0,
     this.puntosLiga = 0,
     this.estrellas = 0,
@@ -14,12 +16,26 @@ class Jugador {
     this.recompensasCobradas = const [],
     this.accesorios = const [],
     this.retosCompletados = const [],
-  });
+  }) : _misionAnterior = misionCompletada;
   final String nombre;
   final String personaje;
   final int ultimoPuntaje;
   final int mejorPuntaje;
-  final bool misionCompletada;
+  final bool _misionAnterior;
+  bool get misionCompletada =>
+      _misionAnterior ||
+      retosCompletados.contains(ProgressionNiveles.misionAnterior) ||
+      retosCompletados.contains(JuegoNivel.limpieza.actividad(1));
+
+  // Los indicadores de perfiles antiguos pueden coexistir con sus actividades.
+  int get actividadesCompletadas {
+    final ids = retosCompletados.map(ProgressionNiveles.equivalente).toSet();
+    if (misionCompletada) ids.add(JuegoNivel.limpieza.actividad(1));
+    if (mejorPuntaje >= 0) ids.add(ProgressionNiveles.triviaClasica);
+    return ids.length;
+  }
+
+  int get nivelGuardian => 1 + actividadesCompletadas ~/ 3;
 
   /// Saldo gastable; nunca puede ser negativo.
   final int gotitas;
@@ -34,6 +50,7 @@ class Jugador {
   /// Accesorio de espalda: mochila. Se equipa independientemente.
   final String? accesorioEspalda;
   final List<String> recompensasCobradas;
+  bool cobro(String id) => ProgressionNiveles.cobrada(id, recompensasCobradas);
   final List<String> accesorios;
   final List<String> retosCompletados;
 

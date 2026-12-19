@@ -142,9 +142,9 @@ class BarriosZonaPage extends StatelessWidget {
                         context,
                         PageRouteBuilder<void>(
                           transitionDuration: const Duration(milliseconds: 500),
-                          pageBuilder: (_, a, __) =>
+                          pageBuilder: (_, a, _) =>
                               HistoriaBarrioPage(barrioId: barrios[i].id),
-                          transitionsBuilder: (_, a, __, child) =>
+                          transitionsBuilder: (_, a, _, child) =>
                               FadeTransition(
                                 opacity: a,
                                 child: ScaleTransition(

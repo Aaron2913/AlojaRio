@@ -10,15 +10,18 @@ void main() {
     await controlador.seleccionar(nombre: 'Ana', personaje: 'Tuga');
     expect(controlador.gotitas, 0);
 
+    // La misión de Inicio es el primer nivel, sin un pago clásico adicional.
     expect(await controlador.completarMision(), isTrue);
-    expect(controlador.gotitas, 30);
+    expect(controlador.jugador!.misionCompletada, isTrue);
+    expect(controlador.jugador!.retosCompletados, ['limpia_rio_nivel_1']);
+    expect(controlador.gotitas, 10);
     expect(await controlador.completarMision(), isFalse);
-    expect(controlador.gotitas, 30);
+    expect(controlador.gotitas, 10);
 
     expect(await controlador.registrarTrivia(4), isTrue);
-    expect(controlador.gotitas, 60);
+    expect(controlador.gotitas, 40);
     expect(await controlador.registrarTrivia(2), isFalse);
-    expect(controlador.gotitas, 60);
+    expect(controlador.gotitas, 40);
     expect(controlador.jugador!.mejorPuntaje, 4);
     expect(controlador.jugador!.ultimoPuntaje, 2);
     controlador.dispose();

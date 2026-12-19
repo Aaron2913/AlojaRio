@@ -7,28 +7,21 @@ class TabInicio extends StatelessWidget {
     super.key,
     required this.nombre,
     required this.personaje,
-    required this.triviaCompletada,
-    required this.misionCompletada,
+    required this.completadas,
+    required this.nivel,
     required this.irMapa,
     required this.irJuegos,
     required this.irPremios,
     required this.jugarMision,
     required this.irRioHoy,
-    this.totalRetosCompletados = 0,
   });
   final String nombre;
   final String personaje;
-  final bool triviaCompletada;
-  final bool misionCompletada;
-  final int totalRetosCompletados;
+  final int completadas, nivel;
   final VoidCallback irMapa, irJuegos, irPremios, jugarMision, irRioHoy;
 
   @override
   Widget build(BuildContext context) {
-    final completadas =
-        totalRetosCompletados +
-        (triviaCompletada ? 1 : 0) +
-        (misionCompletada ? 1 : 0);
     return ListView(
       children: [
         CabeceraAventura(
@@ -78,7 +71,7 @@ class TabInicio extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '$completadas actividades completadas · Nivel ${1 + (completadas ~/ 3)}',
+                            '$completadas actividades completadas · Nivel $nivel',
                             style: const TextStyle(
                               color: AppColors.texto,
                               fontWeight: FontWeight.w700,

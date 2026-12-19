@@ -1,3 +1,6 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
+import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
+import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -17,8 +20,7 @@ class GuardianesSaucesNortePage extends StatefulWidget {
 class _GuardianesSaucesNortePageState extends State<GuardianesSaucesNortePage> {
   bool _abriendo = false;
   bool _disponible(int n) =>
-      n == 1 ||
-      AppDependencies.jugadorController.completo('sauces_norte_nivel_${n - 1}');
+      AppDependencies.jugadorController.desbloqueado(JuegoNivel.sauces, n);
   Future<void> _abrir(MisionSauces m) async {
     if (_abriendo || !_disponible(m.nivel)) return;
     setState(() => _abriendo = true);
@@ -29,7 +31,7 @@ class _GuardianesSaucesNortePageState extends State<GuardianesSaucesNortePage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: AppDependencies.jugadorController,
-    builder: (_, __) => AlojarioPage(
+    builder: (_, _) => AlojarioPage(
       titulo: 'Guardianes de Sauces Norte',
       subtitulo:
           'El desafío de la lluvia · ilustración educativa, no mapa oficial de riesgo',
@@ -194,9 +196,9 @@ class _Estacion extends StatelessWidget {
                   ),
                   Text(
                     completada
-                        ? 'COMPLETADO · ★★★'
+                        ? 'COMPLETADO · Practicar'
                         : disponible
-                        ? 'DISPONIBLE'
+                        ? 'DISPONIBLE · +${JuegoNivel.sauces.premio(mision.nivel)} 💧'
                         : 'BLOQUEADO',
                     style: const TextStyle(
                       fontSize: 11,
@@ -222,7 +224,9 @@ class NivelSaucesNortePage extends StatefulWidget {
   State<NivelSaucesNortePage> createState() => _NivelSaucesNortePageState();
 }
 
-class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
+class _NivelSaucesNortePageState extends State<NivelSaucesNortePage>
+    with PartidaConAvance<NivelSaucesNortePage> {
+  bool _error = false;
   int _indice = 0;
   int? _elegida;
   bool _guardando = false;
@@ -237,20 +241,52 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
   void initState() {
     super.initState();
     _explorando = const {1, 2, 5}.contains(widget.mision.nivel);
+    iniciarAvance(JuegoNivel.sauces, widget.mision.nivel, (estado) {
+      final lista = estado['hallazgos'];
+      if (lista is List) {
+        _hallazgos.addAll(
+          lista.whereType<int>().where((i) => i >= 0 && i < _metaHallazgos),
+        );
+      }
+      if (_exploracionLista && estado['explorando'] == false) {
+        _explorando = false;
+      }
+      final i = estado['indice'];
+      if (!_explorando &&
+          i is int &&
+          i >= 0 &&
+          i < widget.mision.preguntas.length) {
+        _indice = i;
+      }
+    });
   }
 
   int get _metaHallazgos => widget.mision.nivel == 1 ? 6 : 3;
   bool get _exploracionLista => _hallazgos.length >= _metaHallazgos;
 
+  void _guardarPaso() => guardarPaso({
+    'indice': _indice,
+    'explorando': _explorando,
+    'hallazgos': _hallazgos.toList(),
+  });
+
   void _descubrir(int indice) {
     setState(() {
+      if (widget.mision.nivel == 5 && _hallazgos.contains(indice)) {
+        _hallazgos.remove(indice);
+        _mensaje = 'Tarea pendiente de revisar.';
+        return;
+      }
       _hallazgos.add(indice);
       _mensaje = switch (widget.mision.nivel) {
-        1 => '¡Hallazgo registrado! Los niños observan; los adultos capacitados mantienen la infraestructura.',
-        2 => 'Observa el recorrido: el agua baja y puede acumularse sin que el río se haya desbordado.',
+        1 =>
+          '¡Hallazgo registrado! Los niños observan; los adultos capacitados mantienen la infraestructura.',
+        2 =>
+          'Observa el recorrido: el agua baja y puede acumularse sin que el río se haya desbordado.',
         _ => '¡Tarea añadida al tablero de preparación comunitaria!',
       };
     });
+    _guardarPaso();
   }
 
   Widget _actividadExploracion() {
@@ -263,45 +299,85 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
         (Icons.water_outlined, 'Desagüe'),
         (Icons.grass_outlined, 'Área verde'),
       ];
-      return Wrap(spacing: 10, runSpacing: 10, children: [
-        for (var i = 0; i < objetos.length; i++)
-          AnimatedScale(scale: _hallazgos.contains(i) ? 1.08 : 1,
-            duration: const Duration(milliseconds: 220),
-            child: ActionChip(avatar: Icon(objetos[i].$1), label: Text(
-              '${_hallazgos.contains(i) ? '✓ ' : ''}${objetos[i].$2}'),
-              onPressed: () => _descubrir(i))),
-      ]);
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (var i = 0; i < objetos.length; i++)
+            AnimatedScale(
+              scale: _hallazgos.contains(i) ? 1.08 : 1,
+              duration: const Duration(milliseconds: 220),
+              child: ActionChip(
+                key: Key('hallazgo_$i'),
+                avatar: Icon(objetos[i].$1),
+                label: Text(
+                  '${_hallazgos.contains(i) ? '✓ ' : ''}${objetos[i].$2}',
+                ),
+                onPressed: () => _descubrir(i),
+              ),
+            ),
+        ],
+      );
     }
     if (widget.mision.nivel == 2) {
       const puntos = ['Calle alta', 'Desagüe', 'Parte baja'];
-      return Column(children: [
-        const Text('SIMULACIÓN EDUCATIVA · Intensidad de lluvia',
-          style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.texto)),
-        Slider(value: _lluvia, onChanged: (v) => setState(() => _lluvia = v)),
-        AnimatedContainer(duration: const Duration(milliseconds: 350),
-          height: 32 + 55 * _lluvia, width: double.infinity,
-          decoration: BoxDecoration(color: AppColors.azulRio.withValues(alpha: .25 + .35 * _lluvia),
-            borderRadius: BorderRadius.circular(18)),
-          child: const Icon(Icons.water_rounded, color: AppColors.azulOscuro)),
-        const SizedBox(height: 10),
-        for (var i = 0; i < puntos.length; i++) ListTile(
-          onTap: () => _descubrir(i), leading: Icon(_hallazgos.contains(i)
-            ? Icons.check_circle : Icons.touch_app_outlined), title: Text(puntos[i])),
-      ]);
+      return Column(
+        children: [
+          const Text(
+            'SIMULACIÓN EDUCATIVA · Intensidad de lluvia',
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              color: AppColors.texto,
+            ),
+          ),
+          Slider(value: _lluvia, onChanged: (v) => setState(() => _lluvia = v)),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 350),
+            height: 32 + 55 * _lluvia,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppColors.azulRio.withValues(alpha: .25 + .35 * _lluvia),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Icon(Icons.water_rounded, color: AppColors.azulOscuro),
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < puntos.length; i++)
+            ListTile(
+              key: Key('hallazgo_$i'),
+              onTap: () => _descubrir(i),
+              leading: Icon(
+                _hallazgos.contains(i)
+                    ? Icons.check_circle
+                    : Icons.touch_app_outlined,
+              ),
+              title: Text(puntos[i]),
+            ),
+        ],
+      );
     }
     const tareas = [
       'Separar residuos',
       'Reconocer una parte baja sin acercarse al agua',
       'Preparar avisos e indicaciones oficiales',
     ];
-    return Column(children: [
-      const Text('TABLERO DE PREPARACIÓN', style: TextStyle(
-        fontWeight: FontWeight.w900, color: AppColors.texto)),
-      for (var i = 0; i < tareas.length; i++) CheckboxListTile(
-        value: _hallazgos.contains(i), onChanged: (_) => _descubrir(i),
-        title: Text(tareas[i])),
-    ]);
+    return Column(
+      children: [
+        const Text(
+          'TABLERO DE PREPARACIÓN',
+          style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.texto),
+        ),
+        for (var i = 0; i < tareas.length; i++)
+          CheckboxListTile(
+            key: Key('hallazgo_$i'),
+            value: _hallazgos.contains(i),
+            onChanged: (_) => _descubrir(i),
+            title: Text(tareas[i]),
+          ),
+      ],
+    );
   }
+
   void _responder(int i) {
     if (_elegida != null || _guardando) return;
     setState(() {
@@ -310,10 +386,11 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
           ? '¡Excelente! ${_d.explicacion}'
           : 'Buen intento. ${_d.explicacion}';
     });
-    if (i != _d.correcta)
+    if (i != _d.correcta) {
       Future<void>.delayed(const Duration(milliseconds: 850), () {
         if (mounted) setState(() => _elegida = null);
       });
+    }
   }
 
   Future<void> _continuar() async {
@@ -324,24 +401,28 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
         _elegida = null;
         _mensaje = '¡Siguiente desafío!';
       });
+      _guardarPaso();
       return;
     }
     setState(() => _guardando = true);
     try {
-      await AppDependencies.jugadorController.completarReto(
-        widget.mision.actividadId,
-        premio: 15 + widget.mision.nivel * 5,
+      final resultado = await AppDependencies.jugadorController.completarNivel(
+        JuegoNivel.sauces,
+        widget.mision.nivel,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _terminado = true;
-          _mensaje = 'Progreso confirmado en tu perfil.';
+          _mensaje = resultado.mensajePremio;
         });
+      }
     } catch (_) {
-      if (mounted)
-        setState(
-          () => _mensaje = 'No se pudo confirmar. Reintenta el guardado.',
-        );
+      if (mounted) {
+        setState(() {
+          _error = true;
+          _mensaje = 'No se pudo confirmar. Reintenta el guardado.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -349,20 +430,22 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_terminado)
+    if (_terminado) {
       return AlojarioPage(
+        barraInferior: false,
         titulo: '¡Estación completada!',
         subtitulo: widget.mision.titulo,
         pestanaActiva: 1,
         children: [
-          const MascotaGuia(
-            mensaje: '¡Tu comunidad cuenta con un guardián preparado!',
+          MascotaGuia(
+            mensaje:
+                '¡Tu comunidad cuenta con un guardián preparado! $_mensaje',
           ),
           const SizedBox(height: 18),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 700),
-            builder: (_, v, __) => Row(
+            builder: (_, v, _) => Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
                 3,
@@ -391,21 +474,35 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
               ),
             ),
           const SizedBox(height: 12),
-          BotonAlojario(
-            texto: 'VOLVER A ESTACIONES',
-            onPressed: () => Navigator.pop(context),
+          AccionesNivel(
+            juego: JuegoNivel.sauces,
+            nivel: widget.mision.nivel,
+            volver: 'VOLVER A ESTACIONES',
+            crear: (n) => NivelSaucesNortePage(
+              mision: MisionesSaucesLocalDataSource.niveles[n - 1],
+            ),
           ),
         ],
       );
-    return AlojarioPage(
+    }
+    return partida(
+      iniciada: _hallazgos.isNotEmpty || _indice > 0 || _elegida != null,
+      guardando: _guardando,
       titulo: widget.mision.titulo,
       subtitulo: widget.mision.descripcion,
-      pestanaActiva: 1,
       children: [
         TweenAnimationBuilder<double>(
-          tween: Tween(end: (_indice + 1) / widget.mision.preguntas.length),
+          tween: Tween(
+            end: _explorando
+                ? _hallazgos.length / (_metaHallazgos * 4)
+                : (_indice +
+                          (_elegida == _d.correcta ? 1 : 0) +
+                          (_exploracionLista ? 1 : 0)) /
+                      (widget.mision.preguntas.length +
+                          (_exploracionLista ? 1 : 0)),
+          ),
           duration: const Duration(milliseconds: 400),
-          builder: (_, v, __) => LinearProgressIndicator(
+          builder: (_, v, _) => LinearProgressIndicator(
             value: v,
             minHeight: 10,
             borderRadius: BorderRadius.circular(10),
@@ -418,65 +515,73 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
           AlojarioCard(color: AppColors.crema, child: _actividadExploracion()),
           const SizedBox(height: 14),
           BotonAlojario(
-            texto: _exploracionLista ? 'CONTINUAR LA MISIÓN' :
-              'DESCUBRE $_metaHallazgos ELEMENTOS (${_hallazgos.length}/$_metaHallazgos)',
-            onPressed: _exploracionLista ? () => setState(() {
-              _explorando = false;
-              _mensaje = '¡Exploración completa! Ahora aplica lo aprendido.';
-            }) : null,
+            texto: _exploracionLista
+                ? 'CONTINUAR LA MISIÓN'
+                : 'DESCUBRE $_metaHallazgos ELEMENTOS (${_hallazgos.length}/$_metaHallazgos)',
+            onPressed: _exploracionLista
+                ? () => setState(() {
+                    _explorando = false;
+                    _guardarPaso();
+                    _mensaje =
+                        '¡Exploración completa! Ahora aplica lo aprendido.';
+                  })
+                : null,
           ),
         ] else ...[
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: AlojarioCard(
-            key: ValueKey(_indice),
-            color: AppColors.crema,
-            child: Text(
-              _d.situacion,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                color: AppColors.texto,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 13),
-        for (var i = 0; i < _d.opciones.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: _elegida == i
-                  ? (i == _d.correcta
-                        ? AppColors.naturaleza
-                        : const Color(0xFFFFD8CC))
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              child: ListTile(
-                onTap: () => _responder(i),
-                leading: CircleAvatar(child: Text('${i + 1}')),
-                title: Text(
-                  _d.opciones[i],
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: AlojarioCard(
+              key: ValueKey(_indice),
+              color: AppColors.crema,
+              child: Text(
+                _d.situacion,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.texto,
                 ),
               ),
             ),
           ),
-        if (_elegida == _d.correcta)
-          BotonAlojario(
-            texto: _guardando
-                ? 'GUARDANDO…'
-                : _indice == widget.mision.preguntas.length - 1
-                ? 'COMPLETAR ESTACIÓN'
-                : 'SIGUIENTE DESAFÍO',
-            onPressed: _guardando ? null : _continuar,
-          ),
-        if (_guardando)
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: LinearProgressIndicator(),
-          ),
+          const SizedBox(height: 13),
+          for (var i = 0; i < _d.opciones.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: _elegida == i
+                    ? (i == _d.correcta
+                          ? AppColors.naturaleza
+                          : const Color(0xFFFFD8CC))
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                child: ListTile(
+                  key: Key('opcion_$i'),
+                  onTap: () => _responder(i),
+                  leading: CircleAvatar(child: Text('${i + 1}')),
+                  title: Text(
+                    _d.opciones[i],
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ),
+          if (_elegida == _d.correcta)
+            BotonAlojario(
+              texto: _guardando
+                  ? 'GUARDANDO…'
+                  : _error
+                  ? 'REINTENTAR GUARDADO'
+                  : _indice == widget.mision.preguntas.length - 1
+                  ? 'COMPLETAR ESTACIÓN'
+                  : 'SIGUIENTE DESAFÍO',
+              onPressed: _guardando ? null : _continuar,
+            ),
+          if (_guardando)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: LinearProgressIndicator(),
+            ),
         ],
       ],
     );

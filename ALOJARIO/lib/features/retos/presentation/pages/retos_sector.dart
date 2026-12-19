@@ -2,6 +2,52 @@ import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/widgets/figma_page.dart';
+import 'package:alojario/features/retos/domain/reto_sector.dart';
+import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
+import 'package:alojario/features/jugador/domain/entities/resultado_actividad.dart';
+
+mixin _GuardadoReto<T extends StatefulWidget> on State<T> {
+  ResultadoActividad? resultado;
+  bool guardando = false;
+  bool error = false;
+
+  Future<void> guardar(RetoSector reto) async {
+    if (guardando || resultado != null) return;
+    setState(() {
+      guardando = true;
+      error = false;
+    });
+    try {
+      resultado = await AppDependencies.jugadorController.completarSector(reto);
+    } catch (_) {
+      error = true;
+    } finally {
+      if (mounted) setState(() => guardando = false);
+    }
+  }
+
+  Widget continuar(RetoSector reto, String texto, Widget destino) => Column(
+    children: [
+      if (error)
+        const Text('No pudimos confirmar tu avance. Inténtalo de nuevo.')
+      else if (resultado != null)
+        Text(reto.premio == 0 ? '¡Reto guardado!' : resultado!.mensajePremio),
+      const SizedBox(height: 8),
+      BotonAlojario(
+        texto: error
+            ? 'REINTENTAR'
+            : resultado == null
+            ? 'GUARDANDO…'
+            : texto,
+        onPressed: error
+            ? () => guardar(reto)
+            : resultado == null
+            ? null
+            : () => abrirPagina<void>(context, destino),
+      ),
+    ],
+  );
+}
 
 /// Frame 09: revela cuatro elementos del río.
 class DescubreElementosPage extends StatefulWidget {
@@ -10,7 +56,8 @@ class DescubreElementosPage extends StatefulWidget {
   State<DescubreElementosPage> createState() => _DescubreElementosPageState();
 }
 
-class _DescubreElementosPageState extends State<DescubreElementosPage> {
+class _DescubreElementosPageState extends State<DescubreElementosPage>
+    with _GuardadoReto {
   final Set<String> encontrados = {};
   static const objetos = <(String, IconData)>[
     ('ÁRBOL', Icons.park_outlined),
@@ -22,16 +69,7 @@ class _DescubreElementosPageState extends State<DescubreElementosPage> {
     if (encontrados.contains(id)) return;
     setState(() => encontrados.add(id));
     if (encontrados.length == objetos.length) {
-      AppDependencies.jugadorController
-          .completarReto('reto_descubre', premio: 30)
-          .catchError((Object error) {
-            if (mounted)
-              avisoAlojario(
-                context,
-                'No se guardó el avance. Revisa tu conexión.',
-              );
-            return false;
-          });
+      guardar(RetoSector.descubre);
     }
   }
 
@@ -93,10 +131,11 @@ class _DescubreElementosPageState extends State<DescubreElementosPage> {
         ),
       ),
       const SizedBox(height: 15),
-      if (encontrados.length == 4)
-        BotonAlojario(
-          texto: 'SIGUIENTE RETO',
-          onPressed: () => abrirPagina(context, const RecogeYLimpiaPage()),
+      if (encontrados.length == objetos.length)
+        continuar(
+          RetoSector.descubre,
+          'SIGUIENTE RETO',
+          const RecogeYLimpiaPage(),
         ),
     ],
   );
@@ -109,7 +148,8 @@ class RecogeYLimpiaPage extends StatefulWidget {
   State<RecogeYLimpiaPage> createState() => _RecogeYLimpiaPageState();
 }
 
-class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage> {
+class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
+    with _GuardadoReto {
   final Set<String> recogidos = {};
   static const objetos = <(String, IconData)>[
     ('BOTELLA', Icons.water_drop),
@@ -120,16 +160,7 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage> {
     if (recogidos.contains(id)) return;
     setState(() => recogidos.add(id));
     if (recogidos.length == objetos.length) {
-      AppDependencies.jugadorController
-          .completarReto('reto_recoge', premio: 30)
-          .catchError((Object error) {
-            if (mounted)
-              avisoAlojario(
-                context,
-                'No se guardó el avance. Revisa tu conexión.',
-              );
-            return false;
-          });
+      guardar(RetoSector.recoge);
     }
   }
 
@@ -204,10 +235,11 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage> {
         ),
       ),
       const SizedBox(height: 15),
-      if (recogidos.length == 3)
-        BotonAlojario(
-          texto: '¡CADA RESIDUO FUERA DEL RÍO CUENTA!',
-          onPressed: () => abrirPagina(context, const AlbumNaturalezaPage()),
+      if (recogidos.length == objetos.length)
+        continuar(
+          RetoSector.recoge,
+          'SIGUIENTE RETO',
+          const AlbumNaturalezaPage(),
         ),
     ],
   );
@@ -220,7 +252,8 @@ class AlbumNaturalezaPage extends StatefulWidget {
   State<AlbumNaturalezaPage> createState() => _AlbumNaturalezaPageState();
 }
 
-class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage> {
+class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage>
+    with _GuardadoReto {
   final Set<String> vistos = {};
   static const criaturas = <(String, IconData, Color)>[
     ('Colibrí', Icons.flutter_dash, Color(0xFFD8C5FF)),
@@ -232,16 +265,7 @@ class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage> {
     if (vistos.contains(id)) return;
     setState(() => vistos.add(id));
     if (vistos.length == criaturas.length) {
-      AppDependencies.jugadorController
-          .completarReto('reto_album', premio: 30)
-          .catchError((Object error) {
-            if (mounted)
-              avisoAlojario(
-                context,
-                'No se guardó el avance. Revisa tu conexión.',
-              );
-            return false;
-          });
+      guardar(RetoSector.album);
     }
   }
 
@@ -307,10 +331,7 @@ class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage> {
       ),
       if (vistos.length == criaturas.length) ...[
         const SizedBox(height: 18),
-        BotonAlojario(
-          texto: '¡ÚLTIMO RETO!',
-          onPressed: () => abrirPagina(context, const ComoAyudarPage()),
-        ),
+        continuar(RetoSector.album, '¡ÚLTIMO RETO!', const ComoAyudarPage()),
       ],
     ],
   );
@@ -323,7 +344,7 @@ class ComoAyudarPage extends StatefulWidget {
   State<ComoAyudarPage> createState() => _ComoAyudarPageState();
 }
 
-class _ComoAyudarPageState extends State<ComoAyudarPage> {
+class _ComoAyudarPageState extends State<ComoAyudarPage> with _GuardadoReto {
   int? respuesta;
   @override
   Widget build(BuildContext context) => AlojarioPage(
@@ -378,27 +399,19 @@ class _ComoAyudarPageState extends State<ComoAyudarPage> {
           color: respuesta == item.$3 && respuesta == 0
               ? AppColors.naturaleza
               : AppColors.fondo,
-          onTap: () {
-            setState(() => respuesta = item.$3);
-            if (item.$3 == 0) {
-              AppDependencies.jugadorController
-                  .completarReto('reto_ayuda')
-                  .catchError((Object error) {
-                    if (mounted)
-                      avisoAlojario(
-                        context,
-                        'No se guardó el avance. Revisa tu conexión.',
-                      );
-                    return false;
-                  });
-            }
-          },
+          onTap: respuesta == 0
+              ? null
+              : () {
+                  setState(() => respuesta = item.$3);
+                  if (respuesta == 0) guardar(RetoSector.ayuda);
+                },
         ),
       if (respuesta == 0) ...[
         const SizedBox(height: 12),
-        BotonAlojario(
-          texto: '¡VER MI MISIÓN!',
-          onPressed: () => abrirPagina(context, const MisionCumplidaPage()),
+        continuar(
+          RetoSector.ayuda,
+          '¡VER MI MISIÓN!',
+          const MisionCumplidaPage(),
         ),
       ],
     ],
@@ -412,43 +425,21 @@ class MisionCumplidaPage extends StatefulWidget {
   State<MisionCumplidaPage> createState() => _MisionCumplidaPageState();
 }
 
-class _MisionCumplidaPageState extends State<MisionCumplidaPage> {
-  bool? ganadas;
+class _MisionCumplidaPageState extends State<MisionCumplidaPage>
+    with _GuardadoReto {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final control = AppDependencies.jugadorController;
-      const claves = [
-        'reto_descubre',
-        'reto_recoge',
-        'reto_album',
-        'reto_ayuda',
-      ];
-      final completada = claves.every(control.completo);
-      bool premio = false;
-      try {
-        if (completada) {
-          premio = await control.completarReto('mision_zona_sur', premio: 40);
-        }
-      } catch (e) {
-        if (mounted)
-          avisoAlojario(context, 'No se pudo guardar la misión en la nube.');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && AppDependencies.jugadorController.sectorCompleto) {
+        guardar(RetoSector.mision);
       }
-      if (mounted) setState(() => ganadas = premio);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = AppDependencies.jugadorController;
-    final completada = const [
-      'reto_descubre',
-      'reto_recoge',
-      'reto_album',
-      'reto_ayuda',
-    ].every(c.completo);
+    final completada = AppDependencies.jugadorController.sectorCompleto;
     return AlojarioPage(
       titulo: completada ? '¡MISIÓN CUMPLIDA!' : '¡SIGUE EXPLORANDO!',
       subtitulo: completada
@@ -469,9 +460,11 @@ class _MisionCumplidaPageState extends State<MisionCumplidaPage> {
               ),
               const SizedBox(height: 10),
               Text(
-                completada
-                    ? (ganadas == true ? '+40 GOTITAS' : 'MISIÓN YA PREMIADA')
-                    : 'RETO INCOMPLETO',
+                !completada
+                    ? 'RETO INCOMPLETO'
+                    : error
+                    ? 'No se pudo confirmar el premio.'
+                    : resultado?.mensajePremio ?? 'GUARDANDO…',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
@@ -482,10 +475,15 @@ class _MisionCumplidaPageState extends State<MisionCumplidaPage> {
             ],
           ),
         ),
+        if (error)
+          BotonAlojario(
+            texto: 'REINTENTAR',
+            onPressed: () => guardar(RetoSector.mision),
+          ),
         const SizedBox(height: 22),
         BotonAlojario(
           texto: 'VOLVER AL MAPA',
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: guardando ? null : () => Navigator.of(context).pop(),
         ),
       ],
     );

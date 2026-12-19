@@ -1,3 +1,5 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
+import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -12,7 +14,8 @@ class ClasificaResiduosPage extends StatefulWidget {
   State<ClasificaResiduosPage> createState() => _ClasificaResiduosPageState();
 }
 
-class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
+class _ClasificaResiduosPageState extends State<ClasificaResiduosPage>
+    with PartidaConAvance<ClasificaResiduosPage> {
   static const todosObjetos = <(String, int, IconData)>[
     ('BOTELLA DE PLÁSTICO', 1, Icons.water_drop),
     ('HOJA DE CUADERNO', 0, Icons.description_outlined),
@@ -20,14 +23,14 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
     ('ENVASE PLÁSTICO', 1, Icons.takeout_dining),
     ('PERIÓDICO', 0, Icons.newspaper),
     ('CORTEZA', 2, Icons.park),
-    ('TETRA PAK', 1, Icons.inventory_2),
+    ('FRASCO DE PLÁSTICO', 1, Icons.inventory_2),
     ('CARTÓN', 0, Icons.inventory),
     ('HUESO DE FRUTA', 2, Icons.eco),
-    ('LATA', 1, Icons.local_drink),
+    ('VASO DE PLÁSTICO', 1, Icons.local_drink),
     ('SOBRE USADO', 0, Icons.mail),
-    ('SERVILLETA SUCIA', 2, Icons.cleaning_services),
+    ('CÁSCARA DE NARANJA', 2, Icons.cleaning_services),
     ('BOLSA PLÁSTICA', 1, Icons.shopping_bag),
-    ('TAPAS', 1, Icons.circle),
+    ('TAPAS PLÁSTICAS', 1, Icons.circle),
     ('RESTOS DE VERDURA', 2, Icons.grass),
   ];
   late final List<(String, int, IconData)> objetos;
@@ -37,6 +40,7 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
     Color(0xFF8EE2BA),
   ];
   int indice = 0;
+  bool _resuelto = false;
   int? _destino;
   bool _volando = false, _guardando = false, _terminado = false;
   String _mensaje = '¡Toca el recipiente que corresponde!';
@@ -46,10 +50,17 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
     super.initState();
     final cantidad = [0, 6, 8, 10, 12, 15][widget.nivel.clamp(1, 5)];
     objetos = todosObjetos.take(cantidad).toList();
+    iniciarAvance(JuegoNivel.clasificacion, widget.nivel, (estado) {
+      final n = estado['clasificados'];
+      if (n is int && n >= 0 && n <= objetos.length) {
+        _resuelto = n == objetos.length;
+        indice = _resuelto ? n - 1 : n;
+      }
+    });
   }
 
   Future<void> _elegir(int tipo) async {
-    if (_volando || _guardando || _terminado) return;
+    if (_volando || _guardando || _resuelto) return;
     if (objetos[indice].$2 != tipo) {
       setState(() => _mensaje = '¡Casi! Fíjate en el material del residuo.');
       return;
@@ -61,28 +72,10 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
     });
     await Future<void>.delayed(const Duration(milliseconds: 720));
     if (!mounted) return;
+    guardarPaso({'clasificados': indice + 1});
     if (indice == objetos.length - 1) {
-      setState(() => _guardando = true);
-      try {
-        await AppDependencies.jugadorController.completarReto(
-          'clasifica_nivel_${widget.nivel}',
-          premio: ProgressionNiveles.reward(widget.nivel),
-        );
-        if (!mounted) return;
-        setState(() {
-          _terminado = true;
-          _mensaje = '¡El planeta te da las gracias!';
-        });
-      } catch (_) {
-        if (!mounted) return;
-        setState(() {
-          _mensaje = 'No se pudo guardar. Revisa Internet y vuelve a intentar.';
-          _volando = false;
-          _destino = null;
-        });
-      } finally {
-        if (mounted) setState(() => _guardando = false);
-      }
+      setState(() => _resuelto = true);
+      await _guardar();
     } else {
       setState(() {
         indice++;
@@ -93,43 +86,56 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
     }
   }
 
+  Future<void> _guardar() async {
+    if (_guardando || _terminado || !_resuelto) return;
+    setState(() => _guardando = true);
+    try {
+      final resultado = await AppDependencies.jugadorController.completarNivel(
+        JuegoNivel.clasificacion,
+        widget.nivel,
+      );
+      if (!mounted) return;
+      setState(() {
+        _terminado = true;
+        _mensaje = '¡El planeta te da las gracias! ${resultado.mensajePremio}';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _mensaje = 'No se pudo guardar. Revisa Internet y vuelve a intentar.';
+        _volando = false;
+        _destino = null;
+      });
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => AlojarioPage(
-    pestanaActiva: 2,
+  Widget build(BuildContext context) => partida(
+    iniciada: indice > 0 || _volando || _resuelto,
+    guardando: _guardando,
+    terminada: _terminado,
     titulo: '¡Clasifica los residuos!',
-    subtitulo: '¡Hagamos brillar el río de Loja!',
+    subtitulo: 'Toca el recipiente que corresponde a cada material.',
     children: [
       MascotaGuia(
         compacta: true,
         mensaje: _terminado
             ? '¡Eres experto en reciclaje!'
-            : 'Piensa: ¿es papel, plástico u orgánico?',
+            : '¿Es papel, plástico u orgánico?',
       ),
       const SizedBox(height: 18),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            _terminado
-                ? '${objetos.length} DE ${objetos.length}'
-                : '${indice + 1} DE ${objetos.length}',
-            style: const TextStyle(
-              color: AppColors.azulOscuro,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          Text(
-            '+${ProgressionNiveles.reward(widget.nivel)} 💧',
-            style: TextStyle(
-              color: AppColors.azulOscuro,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
+      Text(
+        '${indice + 1} DE ${objetos.length}',
+        style: const TextStyle(
+          color: AppColors.azulOscuro,
+          fontWeight: FontWeight.w900,
+        ),
       ),
       const SizedBox(height: 7),
       TweenAnimationBuilder<double>(
-        tween: Tween(end: _terminado ? 1 : indice / objetos.length),
+        tween: Tween(end: _resuelto ? 1 : indice / objetos.length),
         duration: const Duration(milliseconds: 450),
         builder: (context, v, child) => LinearProgressIndicator(
           value: v,
@@ -269,10 +275,13 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
       ),
       if (_terminado) ...[
         const SizedBox(height: 17),
-        BotonAlojario(
-          texto: 'VOLVER A JUEGOS',
-          onPressed: () => Navigator.pop(context),
+        AccionesNivel(
+          juego: JuegoNivel.clasificacion,
+          nivel: widget.nivel,
+          crear: (n) => ClasificaResiduosPage(nivel: n),
         ),
+      ] else if (_resuelto && !_guardando) ...[
+        BotonAlojario(texto: 'REINTENTAR GUARDADO', onPressed: _guardar),
       ] else if (_guardando) ...[
         const SizedBox(height: 10),
         const Center(child: CircularProgressIndicator()),
@@ -290,7 +299,8 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage> {
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: _volando || _guardando || _terminado
+              key: Key('recipiente_$tipo'),
+              onTap: _volando || _guardando || _resuelto
                   ? null
                   : () => _elegir(tipo),
               child: Padding(

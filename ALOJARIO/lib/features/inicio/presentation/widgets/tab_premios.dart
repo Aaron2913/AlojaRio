@@ -66,7 +66,7 @@ class TabPremios extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'GUARDIÁN · NIVEL ${1 + ((j?.estrellas ?? 0) ~/ 3)} ★',
+                      'GUARDIÁN · NIVEL ${j?.nivelGuardian ?? 1} ★',
                       style: const TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w900,
@@ -120,7 +120,7 @@ class TabPremios extends StatelessWidget {
                     child: _FigmaMedalla(
                       'Trucha',
                       Icons.set_meal,
-                      (j?.retosCompletados.length ?? 0) >= 4,
+                      (j?.actividadesCompletadas ?? 0) >= 4,
                     ),
                   ),
                   const SizedBox(width: 7),

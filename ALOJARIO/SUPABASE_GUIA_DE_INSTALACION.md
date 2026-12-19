@@ -9,7 +9,7 @@ Esta es una **implementación preparada para conectarse** a una cuenta Supabase 
 - Tablas privadas protegidas por Row Level Security (RLS).
 - Lógica de saldo y compras en funciones SQL (RPC), no en botones Flutter.
 - Progreso de palabras encontradas en `player_game_progress` y actividades completadas en `player_activities`.
-- Sin parámetros de Supabase: **modo DEMO LOCAL** visible en el contador, para revisar la interfaz.
+- Para revisar la interfaz sin Supabase, activa **DEMO LOCAL** con `--dart-define=ALOJARIO_DEMO=true`.
 - Con URL + clave pública: modo SUPABASE. Los datos del perfil se consultan y guardan en PostgreSQL. `SharedPreferences` ya NO conserva el perfil en modo Supabase; la biblioteca Supabase sí guarda su sesión de autenticación en el dispositivo.
 
 ## 1. Crear el proyecto Supabase
@@ -17,7 +17,7 @@ Esta es una **implementación preparada para conectarse** a una cuenta Supabase 
 1. Entra en https://supabase.com/dashboard e inicia sesión con tu cuenta.
 2. Crea un proyecto de prueba. Conserva la contraseña de Postgres fuera del código Flutter.
 3. Abre **SQL Editor → New query**.
-4. Copia y ejecuta **todo** el contenido de `supabase/migrations/202612040001_alojario.sql`.
+4. En una base de pruebas nueva, ejecuta las **siete migraciones completas** en el [orden documentado](supabase/FASE_3.md). Si ya hay datos, revisa el historial y el respaldo antes de aplicar únicamente las pendientes. Actualiza el cliente de trivia antes de activar la séptima.
 5. En **Authentication → Providers / Sign In → Anonymous**, activa el inicio de sesión anónimo (la ubicación exacta puede cambiar según el panel).
 6. En **Project Settings / Connect / API** copia solamente **Project URL** y la **publishable key** (o clave pública/anon de desarrollo).
 
@@ -36,7 +36,9 @@ flutter pub get
 Copia el archivo de ejemplo:
 
 ```powershell
-Copy-Item supabase_config.example.json supabase_config.json
+if (-not (Test-Path -LiteralPath supabase_config.json)) {
+    Copy-Item -LiteralPath supabase_config.example.json -Destination supabase_config.json
+}
 ```
 
 Abre `supabase_config.json` y modifica los valores:
@@ -61,7 +63,7 @@ En el panel de Flutter/VS Code también puedes seleccionar el dispositivo Androi
 Para revisar las animaciones SIN configurar Supabase:
 
 ```powershell
-flutter run
+flutter run -d chrome --dart-define=ALOJARIO_DEMO=true
 ```
 
 Esto inicia **DEMO LOCAL** (no es un ensayo de conexión remota).
@@ -70,8 +72,8 @@ Esto inicia **DEMO LOCAL** (no es un ensayo de conexión remota).
 
 1. Registra un **apodo ficticio** (por privacidad, no ingreses nombres reales de menores durante la práctica) y selecciona Goti.
 2. En Supabase, abre **Table Editor → player_profiles**. Debe aparecer una fila con `display_name`, `mascot` y `user_id`.
-3. Abre **Juegos → Sopa de letras**, encuentra `AGUA` tocando las cuatro letras de la primera fila y pulsa COMPROBAR. En `player_game_progress` se guarda el array `encontradas`.
-4. Encuentra `LOJA`, `RIO`, `SOL` y `TUGA`. Debe aumentar el saldo **20** una sola vez. `player_activities` contiene `sopa_letras` y el importe `20`.
+3. Abre el primer nivel de **Juegos → Sopa de letras** y encuentra una palabra. Comprueba la lista `encontradas` en `player_game_progress` para `sopa_letras_nivel_1`.
+4. Completa `AGUA`, `LOJA` y `RÍO`. En un perfil nuevo, el saldo debe aumentar **15** una sola vez. Busca `sopa_letras_nivel_1` con `reward_amount = 15` en `player_activities`.
 5. Gana suficientes gotitas en otras actividades y compra un sombrero por 65. Comprueba `player_profiles.drop_balance` y `player_inventory.accessory_id`.
 6. Cierra la aplicación y ábrela de nuevo CON LA MISMA sesión anónima. Se recuperan el compañero, las compras, las recompensas y la sopa de letras.
 7. Repite un juego: el servidor no vuelve a conceder gotitas a esa misma cuenta por ese identificador.
@@ -121,13 +123,13 @@ La interfaz conserva `StatefulWidget`, `setState` y navegación. Las llamadas a 
 - La liga continúa siendo demostrativa; las tablas no permiten consultar los apodos de otros niños.
 - La sopa guarda cada palabra encontrada y recupera su color. El resto de juegos registra actividades completadas, no necesariamente cada toque intermedio.
 - No se han creado cuentas de niños reales, ni hay consentimiento parental integrado. Para una publicación real hay que revisar permisos y obligaciones de privacidad infantil; para clase usa datos ficticios.
-- **El SDK de Flutter no está instalado en este entorno de generación.** Ejecuta `flutter analyze`, `flutter test` y pruebas en emulador antes de presentarlo como compilado.
+- Las pruebas SQL locales simulan la identidad de Supabase. Verifica también el inicio de sesión y las consultas desde Flutter en un proyecto de pruebas.
 
 ## 7. Problemas habituales
 
 **`No se pudo conectar a la base de datos`**: verifica la URL, clave pública, conexión de Internet, RLS/funciones SQL y opción de inicio de sesión anónimo.
 
-**`function public.alojario... does not exist`**: ejecuta nuevamente el archivo SQL completo (no solamente la creación de tablas).
+**`function public.alojario... does not exist`**. Comprueba el historial y las firmas de las RPC según la [guía de migraciones](supabase/FASE_3.md). Repetir una migración aplicada puede sobrescribir las reglas actuales.
 
 **`permission denied`**: comprueba que el usuario inició sesión anónima y que el SQL concedió `execute` a `authenticated`.
 

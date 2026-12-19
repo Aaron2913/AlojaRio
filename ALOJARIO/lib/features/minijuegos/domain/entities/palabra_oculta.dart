@@ -1,3 +1,5 @@
+import '../progression_niveles.dart';
+
 /// Modelo de dominio: una palabra buscada y su recorrido en la cuadrícula.
 /// No importa Flutter: sirve tanto para pruebas como para cualquier interfaz.
 class PalabraOculta {
@@ -18,5 +20,5 @@ class NivelSopaLetras {
   final List<PalabraOculta> objetivos;
   final String descripcion;
   int get tamano => filas.length;
-  String get actividadId => 'sopa_letras_nivel_$numero';
+  String get actividadId => JuegoNivel.sopa.actividad(numero);
 }

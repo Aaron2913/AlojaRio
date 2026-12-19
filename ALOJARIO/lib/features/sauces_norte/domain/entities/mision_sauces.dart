@@ -1,3 +1,5 @@
+import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
+
 class MisionSauces {
   const MisionSauces({
     required this.nivel,
@@ -10,7 +12,7 @@ class MisionSauces {
   final String titulo;
   final String descripcion;
   final List<DesafioSauces> preguntas;
-  String get actividadId => 'sauces_norte_nivel_$nivel';
+  String get actividadId => JuegoNivel.sauces.actividad(nivel);
 }
 
 class DesafioSauces {

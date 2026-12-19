@@ -31,11 +31,11 @@ void main() {
     await tester.tap(find.text('COMPROBAR ESTA PALABRA'));
     await tester.pump(const Duration(milliseconds: 450));
     await tester.scrollUntilVisible(
-      find.text('1 DE 3 PALABRAS  ·  +30 💧'),
+      find.text('1 DE 3 PALABRAS · NIVEL 1 · +10 💧'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('1 DE 3 PALABRAS  ·  +30 💧'), findsOneWidget);
+    expect(find.text('1 DE 3 PALABRAS · NIVEL 1 · +10 💧'), findsOneWidget);
     expect(find.text('REINTENTAR GUARDADO'), findsNothing);
   });
 }

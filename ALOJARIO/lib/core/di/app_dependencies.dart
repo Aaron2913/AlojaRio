@@ -1,3 +1,5 @@
+import 'package:alojario/core/error/app_exception.dart';
+import 'package:alojario/core/network/network_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:alojario/features/jugador/data/datasources/jugador_memory_datasource.dart';
 import 'package:alojario/features/jugador/data/datasources/supabase_jugador_datasource.dart';
@@ -9,7 +11,7 @@ import 'package:alojario/features/trivia/data/repositories/preguntas_repository_
 import 'package:alojario/features/trivia/domain/usecases/obtener_preguntas.dart';
 
 /// Las credenciales públicas se inyectan al ejecutar la aplicación.
-/// Si no se indican, se activa explícitamente el modo DEMO local.
+/// El arranque de la app exige un modo configurado explícitamente.
 class AppDependencies {
   AppDependencies._();
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -18,32 +20,81 @@ class AppDependencies {
   );
   static bool get usarSupabase =>
       supabaseUrl.isNotEmpty && supabasePublicKey.isNotEmpty;
-  static String? errorInicializacion;
-  static late final JugadorController jugadorController;
+  static const demoPermitida = bool.fromEnvironment('ALOJARIO_DEMO');
+  static Future<Supabase>? _sdk;
+  static SupabaseJugadorDataSource? _datos;
+  static Future<void>? _iniciando;
+  static JugadorController? _control;
+  static JugadorController get jugadorController =>
+      _control ?? (throw StateError('Falta inicializar el perfil.'));
 
   static final obtenerPreguntas = ObtenerPreguntas(
     PreguntasRepositoryImpl(PreguntasLocalDataSource()),
   );
 
-  static Future<void> inicializar() async {
-    try {
-      if (usarSupabase) {
-        await Supabase.initialize(url: supabaseUrl, anonKey: supabasePublicKey);
-        final remote = SupabaseJugadorRepository(
-          SupabaseJugadorDataSource(Supabase.instance.client),
-        );
-        await remote.cargar();
-        jugadorController = JugadorController(remote);
-      } else {
-        final local = JugadorMemoryDataSource();
-        await local.cargar();
-        jugadorController = JugadorController(JugadorRepositoryImpl(local));
-      }
-      jugadorController.recargar();
-    } catch (e) {
-      // NO cambiamos silenciosamente a almacenamiento local con fallos de red:
-      // evita que el niño crea que su progreso se ha guardado en Supabase.
-      errorInicializacion = e.toString();
+  static Future<void> iniciarAplicacion() async {
+    if (_control != null) return;
+    validarConfiguracion(
+      url: supabaseUrl,
+      clave: supabasePublicKey,
+      demo: demoPermitida,
+    );
+    await inicializar();
+  }
+
+  static void validarConfiguracion({
+    required String url,
+    required String clave,
+    required bool demo,
+  }) {
+    if (demo && url.isEmpty && clave.isEmpty) return;
+    final uri = Uri.tryParse(url);
+    if (demo ||
+        uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        !(uri.scheme == 'https' ||
+            (uri.scheme == 'http' &&
+                ['localhost', '127.0.0.1'].contains(uri.host))) ||
+        clave.trim().isEmpty ||
+        clave.startsWith('sb_secret_')) {
+      throw AppException.configuracion;
     }
+  }
+
+  static Future<Supabase> _abrirSdk() async {
+    try {
+      return await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabasePublicKey,
+      );
+    } catch (_) {
+      _sdk = null;
+      throw AppException.conexion;
+    }
+  }
+
+  static Future<void> inicializar() =>
+      _iniciando ??= _crearControl().whenComplete(() => _iniciando = null);
+
+  static Future<void> _crearControl() async {
+    final JugadorController nuevo;
+    if (usarSupabase) {
+      final sdk = await NetworkConfig.esperar(_sdk ??= _abrirSdk());
+      _datos ??= SupabaseJugadorDataSource(sdk.client);
+      nuevo = JugadorController(SupabaseJugadorRepository(_datos!));
+    } else {
+      nuevo = JugadorController(
+        JugadorRepositoryImpl(JugadorMemoryDataSource()),
+      );
+    }
+    try {
+      await nuevo.recargar();
+    } catch (_) {
+      nuevo.dispose();
+      rethrow;
+    }
+    _control?.dispose();
+    _control = nuevo;
   }
 }

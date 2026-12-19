@@ -1,3 +1,4 @@
+import 'package:alojario/features/jugador/domain/usecases/guardar_jugador.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/features/jugador/presentation/pages/elegir_personaje.dart';
@@ -30,9 +31,9 @@ class _NombreHeroeState extends State<NombreHeroe> {
 
   void _continuar() {
     final nuevoNombre = _nombreController.text.trim();
-    if (nuevoNombre.isEmpty) {
+    if (!GuardarJugador.apodoValido(nuevoNombre)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('¡Primero escribe tu nombre de héroe!')),
+        const SnackBar(content: Text('Elige un apodo de 1 a 24 caracteres.')),
       );
       return;
     }
@@ -161,7 +162,7 @@ class _NombreHeroeState extends State<NombreHeroe> {
                       TextField(
                         key: const Key('campo_nombre_heroe'),
                         controller: _nombreController,
-                        maxLength: 24,
+                        maxLength: GuardarJugador.maximo,
                         textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _continuar(),
@@ -173,7 +174,7 @@ class _NombreHeroeState extends State<NombreHeroe> {
                         ),
                         decoration: InputDecoration(
                           counterText: '',
-                          hintText: 'Tu nombre o apodo...',
+                          hintText: 'Tu apodo...',
                           hintStyle: const TextStyle(
                             color: AppColors.azulOscuro,
                             fontSize: 15,

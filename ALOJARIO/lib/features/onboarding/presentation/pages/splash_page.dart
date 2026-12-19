@@ -1,3 +1,4 @@
+import 'package:alojario/core/error/app_exception.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -9,7 +10,8 @@ import 'package:alojario/features/inicio/presentation/pages/inicio.dart';
 /// Splash Flutter animado, posterior al splash nativo Android/iOS.
 /// La breve espera es de presentación; no simula una petición de red.
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key});
+  const SplashPage({super.key, required this.inicializar});
+  final Future<void> Function() inicializar;
   @override
   State<SplashPage> createState() => _SplashPageState();
 }
@@ -19,6 +21,8 @@ class _SplashPageState extends State<SplashPage>
   late final AnimationController _animation;
   late final Animation<double> _flotar;
   Timer? _timer;
+  bool _listo = false;
+  String? _error;
 
   @override
   void initState() {
@@ -31,7 +35,28 @@ class _SplashPageState extends State<SplashPage>
       begin: -8,
       end: 8,
     ).animate(CurvedAnimation(parent: _animation, curve: Curves.easeInOut));
-    _timer = Timer(const Duration(milliseconds: 2200), _irABienvenida);
+    _timer = Timer(const Duration(milliseconds: 2200), () {
+      if (_listo) _irABienvenida();
+    });
+    _preparar();
+  }
+
+  Future<void> _preparar() async {
+    if (_error != null) setState(() => _error = null);
+    try {
+      await widget.inicializar();
+      if (!mounted) return;
+      _listo = true;
+      if (!_timer!.isActive) _irABienvenida();
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _error = AppException.mensaje(
+          error,
+          'No pudimos preparar tu aventura. Inténtalo otra vez.',
+        ),
+      );
+    }
   }
 
   void _irABienvenida() {
@@ -63,7 +88,7 @@ class _SplashPageState extends State<SplashPage>
     body: GradientBackground(
       child: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -103,17 +128,37 @@ class _SplashPageState extends State<SplashPage>
                     letterSpacing: 1,
                   ),
                 ),
-                const SizedBox(height: 50),
-                const SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: CircularProgressIndicator(strokeWidth: 3.5),
-                ),
-                const SizedBox(height: 15),
-                const Text(
-                  'Preparando tu aventura…',
-                  style: TextStyle(color: AppColors.azulOscuro, fontSize: 15),
-                ),
+                const SizedBox(height: 32),
+                if (_error != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.azulOscuro,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _preparar,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                  ),
+                ] else ...[
+                  const SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: CircularProgressIndicator(strokeWidth: 3.5),
+                  ),
+                  const SizedBox(height: 15),
+                  const Text(
+                    'Preparando tu aventura…',
+                    style: TextStyle(color: AppColors.azulOscuro, fontSize: 15),
+                  ),
+                ],
               ],
             ),
           ),

@@ -1,3 +1,5 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
+import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -20,7 +22,8 @@ class MemoriaParejasPage extends StatefulWidget {
   State<MemoriaParejasPage> createState() => _MemoriaParejasPageState();
 }
 
-class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
+class _MemoriaParejasPageState extends State<MemoriaParejasPage>
+    with PartidaConAvance<MemoriaParejasPage> {
   late final List<_Carta> cartas;
   final descubiertas = <int>{};
   final resueltas = <int>{};
@@ -38,7 +41,7 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
       _Carta('RÍO', 0, Icons.water),
       _Carta('AGUA', 0, Icons.water_drop),
       _Carta('PEZ', 1, Icons.set_meal),
-      _Carta('RIOPECES', 1, Icons.pets),
+      _Carta('ALETAS', 1, Icons.pets),
       _Carta('ÁRBOL', 2, Icons.park),
       _Carta('RAÍCES', 2, Icons.grass),
       _Carta('BASURA', 3, Icons.delete),
@@ -54,7 +57,7 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
       _Carta('AVE', 8, Icons.flutter_dash),
       _Carta('NIDO', 8, Icons.home),
       _Carta('LIMPIO', 9, Icons.clean_hands),
-      _Carta('RÍO', 9, Icons.waves),
+      _Carta('SIN BASURA', 9, Icons.waves),
       _Carta('BOSQUE', 10, Icons.forest),
       _Carta('SUELO', 10, Icons.landscape),
       _Carta('RECICLA', 11, Icons.recycling),
@@ -63,6 +66,27 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
     final parejas = 2 + 2 * widget.nivel.clamp(1, 5);
     cartas = <_Carta>[for (final carta in bancos.take(parejas * 2)) carta]
       ..shuffle(math.Random());
+    iniciarAvance(JuegoNivel.memoria, widget.nivel, (estado) {
+      final orden = estado['orden'];
+      final listas = estado['parejas'];
+      if (orden is! List ||
+          listas is! List ||
+          orden.length != cartas.length ||
+          orden.toSet().length != cartas.length) {
+        return;
+      }
+      final banco = {for (final carta in cartas) carta.nombre: carta};
+      if (!orden.every(banco.containsKey)) return;
+      cartas.setAll(0, orden.map((id) => banco[id]!));
+      for (final (i, carta) in cartas.indexed) {
+        if (listas.contains(carta.pareja)) resueltas.add(i);
+      }
+      final n = estado['intentos'];
+      if (n is int && n >= 0) intentos = n;
+      if (resueltas.length == cartas.length) {
+        mensaje = '¡Todas las parejas! Confirma el guardado.';
+      }
+    });
   }
 
   Future<void> destapar(int i) async {
@@ -79,7 +103,13 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
       setState(() {
         resueltas.add(primero);
         resueltas.add(i);
-        mensaje = '¡Pareja encontrada! ✨';
+        mensaje =
+            '¡Bien! ${cartas[primero].nombre} y ${cartas[i].nombre} forman pareja.';
+      });
+      guardarPaso({
+        'orden': cartas.map((c) => c.nombre).toList(),
+        'parejas': resueltas.map((j) => cartas[j].pareja).toSet().toList(),
+        'intentos': intentos,
       });
       if (resueltas.length == cartas.length) {
         await _guardarRecompensa();
@@ -106,21 +136,23 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
     if (guardando || guardado) return;
     setState(() => guardando = true);
     try {
-      await AppDependencies.jugadorController.completarReto(
-        'memoria_nivel_${widget.nivel}',
-        premio: ProgressionNiveles.reward(widget.nivel),
+      final resultado = await AppDependencies.jugadorController.completarNivel(
+        JuegoNivel.memoria,
+        widget.nivel,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           guardado = true;
-          mensaje = '¡Todas las parejas! ¡Gran trabajo!';
+          mensaje = '¡Todas las parejas! ${resultado.mensajePremio}';
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => mensaje =
               'No se guardó el progreso. Revisa Internet e inténtalo otra vez.',
         );
+      }
     } finally {
       if (mounted) setState(() => guardando = false);
     }
@@ -133,13 +165,16 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AlojarioPage(
-    pestanaActiva: 2,
+  Widget build(BuildContext context) => partida(
+    iniciada: descubiertas.isNotEmpty || resueltas.isNotEmpty || intentos > 0,
+    guardando: guardando,
+    terminada: guardado,
     titulo: '¡Encuentra las parejas!',
-    subtitulo: 'Toca las cartas y descubre lo que esconden',
+    subtitulo: 'Une dos ideas relacionadas, como ÁRBOL y RAÍCES.',
     children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      Wrap(
+        spacing: 10,
+        alignment: WrapAlignment.spaceBetween,
         children: [
           Text(
             '${resueltas.length ~/ 2} DE ${cartas.length ~/ 2} PAREJAS · NIVEL ${widget.nivel}',
@@ -175,14 +210,10 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cartas.length > 16
-              ? 4
-              : cartas.length > 12
-              ? 3
-              : 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.42,
+          crossAxisCount: MediaQuery.sizeOf(context).width < 370 ? 3 : 4,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 100,
         ),
         itemBuilder: (context, i) => _CartaAnimada(
           key: ValueKey('carta_$i'),
@@ -212,18 +243,17 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage> {
       if (resueltas.length == cartas.length) ...[
         const SizedBox(height: 15),
         if (guardando) const Center(child: CircularProgressIndicator()),
-        BotonAlojario(
-          texto: guardando
-              ? 'GUARDANDO…'
-              : guardado
-              ? 'VOLVER A JUEGOS'
-              : 'REINTENTAR GUARDADO',
-          onPressed: guardando
-              ? null
-              : guardado
-              ? () => Navigator.pop(context)
-              : _guardarRecompensa,
-        ),
+        if (guardado)
+          AccionesNivel(
+            juego: JuegoNivel.memoria,
+            nivel: widget.nivel,
+            crear: (n) => MemoriaParejasPage(nivel: n),
+          )
+        else
+          BotonAlojario(
+            texto: guardando ? 'GUARDANDO…' : 'REINTENTAR GUARDADO',
+            onPressed: guardando ? null : _guardarRecompensa,
+          ),
       ],
     ],
   );
@@ -309,24 +339,32 @@ class _CartaAnimadaState extends State<_CartaAnimada>
                   ? Transform(
                       alignment: Alignment.center,
                       transform: Matrix4.rotationY(math.pi),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            widget.resuelta ? Icons.check_circle : widget.icono,
-                            color: AppColors.texto,
-                            size: 34,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                widget.resuelta
+                                    ? Icons.check_circle
+                                    : widget.icono,
+                                color: AppColors.texto,
+                                size: 34,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                widget.nombre,
+                                style: const TextStyle(
+                                  color: AppColors.texto,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 18,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.nombre,
-                            style: const TextStyle(
-                              color: AppColors.texto,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     )
                   : const Icon(

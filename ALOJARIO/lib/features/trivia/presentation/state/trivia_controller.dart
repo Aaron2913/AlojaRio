@@ -15,8 +15,9 @@ class TriviaController extends ChangeNotifier {
     if (terminado ||
         respondido ||
         indice < 0 ||
-        indice >= actual!.opciones.length)
+        indice >= actual!.opciones.length) {
       return;
+    }
     respuestaElegida = indice;
     if (actual!.esCorrecta(indice)) puntaje++;
     notifyListeners();
