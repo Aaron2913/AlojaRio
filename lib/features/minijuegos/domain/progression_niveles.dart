@@ -18,6 +18,17 @@ enum JuegoNivel {
     return '${prefijo}_nivel_$nivel';
   }
 
+  String get titulo => switch (this) {
+    limpieza => 'Limpia el río',
+    mito => 'Mito o verdad',
+    memoria => 'Memoria',
+    sopa => 'Sopa de letras',
+    crucigrama => 'Crucigrama',
+    clasificacion => 'Clasifica residuos',
+    trivia => 'Trivia del agua',
+    sauces => 'Guardianes de Sauces Norte',
+  };
+
   int premio(int nivel) => ProgressionNiveles.reward(nivel) + extra;
 
   int siguiente(Iterable<String> completadas) =>
@@ -26,6 +37,17 @@ enum JuegoNivel {
 
 abstract final class ProgressionNiveles {
   static const maximo = 5;
+
+  static String dificultad(int nivel) {
+    validar(nivel);
+    return const [
+      'Inicial',
+      'Fácil',
+      'Intermedio',
+      'Avanzado',
+      'Experto',
+    ][nivel - 1];
+  }
 
   static const misionAnterior = 'limpiar_rio';
   // Los identificadores históricos equivalen al primer nivel para contar

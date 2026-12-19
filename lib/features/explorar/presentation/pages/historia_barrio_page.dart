@@ -79,11 +79,12 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
       );
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error =
               'No pudimos guardar tu historia. Comprueba tu conexión e inténtalo nuevamente.',
         );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -160,7 +161,7 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
                 end: (_escena + 1) / barrio.escenas.length,
               ),
               duration: const Duration(milliseconds: 400),
-              builder: (_, v, __) => LinearProgressIndicator(
+              builder: (_, v, _) => LinearProgressIndicator(
                 value: v,
                 minHeight: 9,
                 color: color,

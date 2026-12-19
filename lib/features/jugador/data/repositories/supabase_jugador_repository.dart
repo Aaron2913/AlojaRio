@@ -1,42 +1,74 @@
 import '../../domain/entities/resultado_actividad.dart';
 import '../../domain/entities/jugador.dart';
 import '../../domain/repositories/jugador_repository.dart';
-import '../../domain/repositories/jugador_cloud_actions.dart';
+import 'package:alojario/core/network/network_config.dart';
+import 'package:alojario/core/error/app_exception.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/usecases/comprar_accesorio.dart';
 import '../datasources/supabase_jugador_datasource.dart';
 
 /// Repositorio remoto: Supabase es la fuente de verdad del progreso.
 /// Solo se conserva una copia EN MEMORIA para pintar widgets sincronizados.
-class SupabaseJugadorRepository
-    implements JugadorRepository, JugadorCloudActions {
-  SupabaseJugadorRepository(this.datasource);
+class SupabaseJugadorRepository implements JugadorRepository {
+  SupabaseJugadorRepository(
+    this.datasource, {
+    this.limite = NetworkConfig.timeout,
+  });
+  final Duration limite;
+  @override
+  bool get enNube => true;
   final SupabaseJugadorDataSource datasource;
   Jugador? _cache;
 
   @override
   Jugador? obtener() => _cache;
 
-  @override
-  void guardar(Jugador jugador) {
-    throw UnsupportedError(
-      'En modo Supabase use los casos de uso remotos asíncronos.',
-    );
+  Future<T> _peticion<T>(Future<T> Function() enviar) async {
+    try {
+      return await NetworkConfig.esperar(enviar(), limite: limite);
+    } on AppException {
+      rethrow;
+    } on AuthException {
+      throw AppException.sesion;
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST301' || error.code == 'PGRST303') {
+        throw AppException.sesion;
+      }
+      throw const AppException(
+        'El servidor no pudo completar la operación. Revisa tu progreso e inténtalo de nuevo.',
+      );
+    } on FormatException {
+      rethrow;
+    } on Exception {
+      throw AppException.conexion;
+    }
+  }
+
+  // Separar la confirmación de una escritura de la lectura del perfil.
+  Future<void> _despuesDeEscribir() async {
+    try {
+      await actualizar(exigirPerfil: true);
+    } catch (_) {
+      throw AppException.actualizar;
+    }
   }
 
   @override
   Future<void> cargar() async {
-    await datasource.iniciarSesion();
+    await _peticion(datasource.iniciarSesion);
     await actualizar();
   }
 
-  Future<void> actualizar() async {
-    final p = await datasource.perfil();
+  Future<void> actualizar({bool exigirPerfil = false}) async {
+    final p = await _peticion(datasource.perfil);
     if (p == null) {
+      if (exigirPerfil || _cache != null) throw AppException.sesion;
       _cache = null;
       return;
     }
-    final actividades = await datasource.actividades();
-    final inventario = await datasource.inventario();
+    final [actividades, inventario] = await _peticion(
+      () => Future.wait([datasource.actividades(), datasource.inventario()]),
+    );
     final completadas = actividades
         .map((a) => a['activity_id'].toString())
         .toList();
@@ -63,33 +95,38 @@ class SupabaseJugadorRepository
 
   @override
   Future<Map<String, dynamic>?> leerProgresoJuego(String juego) =>
-      datasource.leerProgresoJuego(juego);
+      _peticion(() => datasource.leerProgresoJuego(juego));
 
   @override
   Future<void> guardarProgresoJuego(String juego, Map<String, dynamic> datos) =>
-      datasource.guardarProgresoJuego(juego, datos);
+      _peticion(() => datasource.guardarProgresoJuego(juego, datos));
 
   @override
   Future<void> registrar({
     required String nombre,
     required String personaje,
   }) async {
-    await datasource.registrar(nombre: nombre, personaje: personaje);
-    await actualizar();
+    await _peticion(
+      () => datasource.registrar(nombre: nombre, personaje: personaje),
+    );
+    await _despuesDeEscribir();
   }
 
   @override
   Future<void> actualizarMascota(String personaje) async {
-    await datasource.actualizarMascota(personaje);
-    await actualizar();
+    await _peticion(() => datasource.actualizarMascota(personaje));
+    await _despuesDeEscribir();
   }
 
   @override
   Future<ResultadoActividad> completarActividad(
     String id, {
     int? puntaje,
+    int premioLocal = 0,
   }) async {
-    final datos = await datasource.completarActividad(id, puntaje: puntaje);
+    final datos = await _peticion(
+      () => datasource.completarActividad(id, puntaje: puntaje),
+    );
     final nueva = datos['newly_completed'];
     final premio = datos['reward'];
     if (nueva is! bool ||
@@ -99,7 +136,7 @@ class SupabaseJugadorRepository
         (!nueva && premio > 0)) {
       throw const FormatException('Confirmación de actividad inválida');
     }
-    await actualizar();
+    await _despuesDeEscribir();
     return ResultadoActividad(
       nueva: nueva,
       premio: premio,
@@ -109,8 +146,8 @@ class SupabaseJugadorRepository
 
   @override
   Future<ResultadoCompra> comprarAccesorio(String id) async {
-    final estado = await datasource.comprar(id);
-    await actualizar();
+    final estado = await _peticion(() => datasource.comprar(id));
+    await _despuesDeEscribir();
     switch (estado) {
       case 'comprado':
         return ResultadoCompra.comprado;
@@ -125,8 +162,8 @@ class SupabaseJugadorRepository
 
   @override
   Future<bool> equiparAccesorio(String id) async {
-    final cambio = await datasource.equipar(id);
-    await actualizar();
+    final cambio = await _peticion(() => datasource.equipar(id));
+    await _despuesDeEscribir();
     return cambio;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:alojario/core/error/app_exception.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -36,14 +37,19 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
       setState(() => _comprando = true);
       try {
         final resultado = await controller.equipar(a.id);
-        if (mounted)
+        if (mounted) {
           avisoAlojario(
             context,
             resultado ? '¡${a.nombre} equipado!' : 'No se pudo equipar.',
           );
+        }
       } catch (e) {
-        if (mounted)
-          avisoAlojario(context, 'Sin conexión para guardar el accesorio.');
+        if (mounted) {
+          avisoAlojario(
+            context,
+            AppException.mensaje(e, 'No se pudo guardar el accesorio.'),
+          );
+        }
       } finally {
         if (mounted) setState(() => _comprando = false);
       }
@@ -87,20 +93,30 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
             '¡Compraste ${a.nombre}! Se descontaron ${a.precio} gotitas.',
           );
         case ResultadoCompra.yaComprado:
-          await controller.equipar(a.id);
-          if (mounted)
-            avisoAlojario(context, 'Ya tienes este accesorio. ¡Equipado!');
+          final equipado = await controller.equipar(a.id);
+          if (mounted) {
+            avisoAlojario(
+              context,
+              equipado
+                  ? 'Ya tienes este accesorio. ¡Equipado!'
+                  : 'Ya lo tienes, pero falta equiparlo.',
+            );
+          }
         case ResultadoCompra.saldoInsuficiente:
           avisoAlojario(context, 'Saldo insuficiente.');
         case ResultadoCompra.invalido:
           avisoAlojario(context, 'No fue posible completar la compra.');
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         avisoAlojario(
           context,
-          'No se pudo registrar la compra. Comprueba Internet.',
+          AppException.mensaje(
+            e,
+            'No se pudo confirmar la compra. Revisa tu saldo.',
+          ),
         );
+      }
     } finally {
       if (mounted) setState(() => _comprando = false);
     }

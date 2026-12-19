@@ -10,16 +10,18 @@ import 'package:alojario/features/trivia/data/repositories/preguntas_repository_
 import 'package:alojario/features/trivia/domain/usecases/obtener_preguntas.dart';
 
 void main() {
-  test('Conserva la mejor trivia aunque la nueva sea menor', () {
+  test('Conserva la mejor trivia aunque la nueva sea menor', () async {
     final repo = JugadorRepositoryImpl(JugadorMemoryDataSource());
-    GuardarJugador(repo)(nombre: '  Alex  ', personaje: 'Goti');
-    RegistrarResultado(repo).trivia(5);
-    RegistrarResultado(repo).trivia(2);
+    await GuardarJugador(repo)(nombre: '  Alex  ', personaje: 'Goti');
+    await RegistrarResultado(repo).trivia(5);
+    await RegistrarResultado(repo).trivia(2);
     expect(repo.obtener()!.nombre, 'Alex');
     expect(repo.obtener()!.ultimoPuntaje, 2);
     expect(repo.obtener()!.mejorPuntaje, 5);
-    final medallas = EvaluarMedallas()(mejorPuntaje: repo.obtener()!.mejorPuntaje,
-      misionCompletada: false);
+    final medallas = EvaluarMedallas()(
+      mejorPuntaje: repo.obtener()!.mejorPuntaje,
+      misionCompletada: false,
+    );
     expect(medallas[2].desbloqueada, isTrue);
   });
 
@@ -36,10 +38,14 @@ void main() {
 
   test('Trivia conserva cinco preguntas y respuestas válidas', () {
     final preguntas = ObtenerPreguntas(
-      PreguntasRepositoryImpl(PreguntasLocalDataSource()))();
+      PreguntasRepositoryImpl(PreguntasLocalDataSource()),
+    )();
     expect(preguntas.length, 5);
     for (final pregunta in preguntas) {
-      expect(pregunta.indiceCorrecto, inInclusiveRange(0, pregunta.opciones.length - 1));
+      expect(
+        pregunta.indiceCorrecto,
+        inInclusiveRange(0, pregunta.opciones.length - 1),
+      );
     }
   });
 }

@@ -1,3 +1,5 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
+import 'package:alojario/core/error/app_exception.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'dart:async';
@@ -133,7 +135,7 @@ class _TarjetaNivel extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       completo
-                          ? '✓ COMPLETADO · ★★★'
+                          ? '✓ COMPLETADO · Practicar'
                           : disponible
                           ? premio > 0
                                 ? 'DISPONIBLE · +$premio 💧'
@@ -181,6 +183,9 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
   bool _cargando = true;
   bool _guardando = false;
   bool _confirmado = false;
+  bool _practica = false;
+  bool _falloCarga = false;
+  bool _pendiente = false;
   bool _error = false;
   bool _arrastrando = false;
   String _mensaje = 'Toca letras seguidas o desliza sobre ellas';
@@ -194,7 +199,16 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
   void initState() {
     super.initState();
     nivel = SopaLetrasLocalDataSource.porNumero(widget.nivel);
-    _cargar();
+    _practica = AppDependencies.jugadorController.completo(nivel.actividadId);
+    if (_practica ||
+        !AppDependencies.jugadorController.desbloqueado(
+          JuegoNivel.sopa,
+          widget.nivel,
+        )) {
+      _cargando = false;
+    } else {
+      _cargar();
+    }
   }
 
   @override
@@ -204,6 +218,12 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
   }
 
   Future<void> _cargar() async {
+    if (_falloCarga) {
+      setState(() {
+        _cargando = true;
+        _falloCarga = false;
+      });
+    }
     try {
       final progreso = await AppDependencies.jugadorController
           .cargarProgresoJuego(nivel.actividadId);
@@ -215,22 +235,30 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
           }
         }
       }
-      _confirmado = AppDependencies.jugadorController.completo(
-        nivel.actividadId,
+      if (_terminado) {
+        _mensaje = 'Tablero resuelto. Confirma el guardado para continuar.';
+        return;
+      }
+      _mensaje = 'Toca letras seguidas o desliza sobre ellas';
+    } catch (error) {
+      _falloCarga = true;
+      _mensaje = AppException.mensaje(
+        error,
+        'No pudimos recuperar tu partida. Inténtalo de nuevo.',
       );
-    } catch (_) {
-      _mensaje = 'No se pudo recuperar la partida. Puedes seguir jugando.';
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
   }
 
-  Future<void> _guardar() => AppDependencies.jugadorController
-      .guardarProgresoJuego(nivel.actividadId, {
-        'nivel': nivel.numero,
-        'encontradas': _encontradas.keys.toList(),
-        'completado': _terminado,
-      });
+  Future<void> _guardar() => _practica
+      ? Future.value()
+      : AppDependencies.jugadorController
+            .guardarProgresoJuego(nivel.actividadId, {
+              'nivel': nivel.numero,
+              'encontradas': _encontradas.keys.toList(),
+              'completado': _terminado,
+            });
 
   void _iniciar(int posicion) {
     if (_cargando || _guardando || _terminado) return;
@@ -244,6 +272,7 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
   }
 
   void _agregar(int posicion) {
+    if (_guardando || _cargando || _terminado) return;
     if (_seleccion.isEmpty) return _iniciar(posicion);
     if (_seleccion.length > 1 &&
         posicion == _seleccion[_seleccion.length - 2]) {
@@ -259,8 +288,9 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
     if (posicion.dx < 0 ||
         posicion.dy < 0 ||
         posicion.dx >= lado ||
-        posicion.dy >= lado)
+        posicion.dy >= lado) {
       return null;
+    }
     final celda = lado / _n;
     final columna = (posicion.dx / celda).floor();
     final fila = (posicion.dy / celda).floor();
@@ -268,7 +298,7 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
   }
 
   Future<void> _verificar() async {
-    if (_seleccion.isEmpty || _guardando) return;
+    if (_seleccion.isEmpty || _guardando || _cargando || _terminado) return;
     final encontrada = _validarPalabra(
       _seleccion,
       nivel.objetivos,
@@ -284,11 +314,12 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
         _mensaje = '¡Buen intento! Sigue buscando';
       });
       _timerError = Timer(const Duration(milliseconds: 500), () {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _error = false;
             _seleccion.clear();
           });
+        }
       });
       return;
     }
@@ -302,14 +333,32 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
       await _completarNivel();
       return;
     }
+    await _guardarParcial();
+  }
+
+  Future<void> _guardarParcial() async {
+    if (_guardando) return;
+    setState(() => _guardando = true);
     try {
       await _guardar();
-    } catch (_) {
-      if (mounted)
-        setState(
-          () => _mensaje =
-              'Palabra conservada. No se pudo guardar en Supabase; reintenta luego.',
-        );
+      if (mounted && _pendiente) {
+        setState(() {
+          _pendiente = false;
+          _mensaje = '¡Progreso guardado!';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _pendiente = true;
+          _mensaje = AppException.mensaje(
+            error,
+            'Tu palabra sigue aquí. Falta guardar la partida.',
+          );
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
     }
   }
 
@@ -328,12 +377,15 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
         _confirmado = true;
         _mensaje = '¡Nivel superado! ${resultado.mensajePremio}';
       });
-    } catch (_) {
-      if (mounted)
+    } catch (error) {
+      if (mounted) {
         setState(
-          () => _mensaje =
-              'Nivel completo, pero falta confirmar el guardado en Supabase.',
+          () => _mensaje = AppException.mensaje(
+            error,
+            'Nivel completo. Falta confirmar el guardado.',
+          ),
         );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -351,231 +403,277 @@ class _SopaLetrasPageState extends State<SopaLetrasPage> {
   @override
   Widget build(BuildContext context) {
     final progreso = _encontradas.length / nivel.objetivos.length;
-    return AlojarioPage(
-      titulo: 'Sopa · Nivel ${nivel.numero}',
-      subtitulo: nivel.descripcion,
-      colorFondo: AppColors.crema,
-      pestanaActiva: 2,
-      children: [
-        if (_cargando) const LinearProgressIndicator(),
-        AlojarioCard(
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'PROGRESO',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+    final control = AppDependencies.jugadorController;
+    if (!control.desbloqueado(JuegoNivel.sopa, widget.nivel)) {
+      return const AlojarioPage(
+        titulo: 'Sopa de letras',
+        subtitulo: 'Completa primero el nivel anterior.',
+        barraInferior: false,
+        children: [],
+      );
+    }
+    final premio = control.premioDisponible(JuegoNivel.sopa, widget.nivel);
+    if (_falloCarga) {
+      return AlojarioPage(
+        titulo: 'Sopa de letras',
+        subtitulo: nivel.descripcion,
+        pestanaActiva: 2,
+        children: [
+          Text(_mensaje, textAlign: TextAlign.center),
+          FilledButton.icon(
+            onPressed: _cargar,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Recuperar partida'),
+          ),
+        ],
+      );
+    }
+    return SalidaPartida(
+      confirmar:
+          !_confirmado && (_seleccion.isNotEmpty || _encontradas.isNotEmpty),
+      guardando: _guardando,
+      pendiente: _pendiente || (_terminado && !_confirmado),
+      practica: _practica,
+      child: AlojarioPage(
+        barraInferior: false,
+        titulo: 'Sopa · Nivel ${nivel.numero}',
+        subtitulo:
+            '${nivel.descripcion} · ${ProgressionNiveles.dificultad(nivel.numero)} · ${_confirmado
+                ? 'Completado'
+                : premio > 0
+                ? '+$premio 💧'
+                : 'Práctica'}',
+        colorFondo: AppColors.crema,
+        pestanaActiva: 2,
+        children: [
+          if (_cargando || _guardando) const LinearProgressIndicator(),
+          if (_pendiente && !_terminado)
+            TextButton.icon(
+              onPressed: _guardando ? null : _guardarParcial,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar guardado'),
+            ),
+          AlojarioCard(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'PROGRESO',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      '${_encontradas.length} / ${nivel.objetivos.length}',
+                      style: const TextStyle(
+                        color: AppColors.azulOscuro,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: progreso),
+                  duration: const Duration(milliseconds: 400),
+                  builder: (_, value, _) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 10,
+                    borderRadius: BorderRadius.circular(8),
+                    backgroundColor: AppColors.fondo,
+                    color: AppColors.naturaleza,
                   ),
-                  Text(
-                    '${_encontradas.length} / ${nivel.objetivos.length}',
+                ),
+                const SizedBox(height: 8),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    _textoSeleccionado.isEmpty
+                        ? 'Elige una letra'
+                        : _textoSeleccionado,
+                    key: const Key('sopa_seleccion_texto'),
                     style: const TextStyle(
-                      color: AppColors.azulOscuro,
+                      fontSize: 20,
                       fontWeight: FontWeight.w900,
+                      color: AppColors.texto,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: progreso),
-                duration: const Duration(milliseconds: 400),
-                builder: (_, value, __) => LinearProgressIndicator(
-                  value: value,
-                  minHeight: 10,
-                  borderRadius: BorderRadius.circular(8),
-                  backgroundColor: AppColors.fondo,
-                  color: AppColors.naturaleza,
                 ),
-              ),
-              const SizedBox(height: 8),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: Text(
-                  _textoSeleccionado.isEmpty
-                      ? 'Elige una letra'
-                      : _textoSeleccionado,
-                  key: const Key('sopa_seleccion_texto'),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.texto,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final lado = constraints.maxWidth;
-                  return Listener(
-                    key: const Key('sopa_tablero'),
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (event) {
-                      _arrastrando = false;
-                      final i = _indiceEn(event.localPosition, lado);
-                      if (i == null) return;
-                      if (_seleccion.isEmpty || _error) {
-                        _iniciar(i);
-                      } else {
-                        _agregar(i);
-                      }
-                    },
-                    onPointerMove: (event) {
-                      final i = _indiceEn(event.localPosition, lado);
-                      if (i != null &&
-                          (_seleccion.isEmpty || i != _seleccion.last)) {
-                        _arrastrando = true;
-                        _agregar(i);
-                      }
-                    },
-                    onPointerUp: (_) {
-                      if (_arrastrando) _verificar();
-                      _arrastrando = false;
-                    },
-                    onPointerCancel: (_) {
-                      _arrastrando = false;
-                      setState(() => _seleccion.clear());
-                    },
-                    child: GestureDetector(
+                const SizedBox(height: 14),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final lado = constraints.maxWidth;
+                    return Listener(
+                      key: const Key('sopa_tablero'),
                       behavior: HitTestBehavior.opaque,
-                      onPanStart: (_) {},
-                      child: IgnorePointer(
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: CustomPaint(
-                            painter: _TrazoSopa(
-                              List<int>.of(_seleccion),
-                              _n,
-                              _error ? Colors.red : AppColors.azulRio,
-                            ),
-                            child: GridView.builder(
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _n * _n,
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: _n,
-                                    mainAxisSpacing: 3,
-                                    crossAxisSpacing: 3,
-                                  ),
-                              itemBuilder: (_, i) => _casilla(i),
+                      onPointerDown: (event) {
+                        _arrastrando = false;
+                        final i = _indiceEn(event.localPosition, lado);
+                        if (i == null) return;
+                        if (_seleccion.isEmpty || _error) {
+                          _iniciar(i);
+                        } else {
+                          _agregar(i);
+                        }
+                      },
+                      onPointerMove: (event) {
+                        final i = _indiceEn(event.localPosition, lado);
+                        if (i != null &&
+                            (_seleccion.isEmpty || i != _seleccion.last)) {
+                          _arrastrando = true;
+                          _agregar(i);
+                        }
+                      },
+                      onPointerUp: (_) {
+                        if (_arrastrando) _verificar();
+                        _arrastrando = false;
+                      },
+                      onPointerCancel: (_) {
+                        _arrastrando = false;
+                        setState(() => _seleccion.clear());
+                      },
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: (_) {},
+                        child: IgnorePointer(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: CustomPaint(
+                              painter: _TrazoSopa(
+                                List<int>.of(_seleccion),
+                                _n,
+                                _error ? Colors.red : AppColors.azulRio,
+                              ),
+                              child: GridView.builder(
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: _n * _n,
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: _n,
+                                      mainAxisSpacing: 3,
+                                      crossAxisSpacing: 3,
+                                    ),
+                                itemBuilder: (_, i) => _casilla(i),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            for (var i = 0; i < nivel.objetivos.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: _encontradas.containsKey(nivel.objetivos[i].texto)
-                      ? _colores[i % _colores.length]
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  '${_encontradas.containsKey(nivel.objetivos[i].texto) ? '✓ ' : ''}'
-                  '${nivel.objetivos[i].texto}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.texto,
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (var i = 0; i < nivel.objetivos.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _encontradas.containsKey(nivel.objetivos[i].texto)
+                        ? _colores[i % _colores.length]
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    '${_encontradas.containsKey(nivel.objetivos[i].texto) ? '✓ ' : ''}'
+                    '${nivel.objetivos[i].texto}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.texto,
+                    ),
                   ),
                 ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: Text(
+              _mensaje,
+              key: ValueKey(_mensaje),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: _error ? Colors.red.shade700 : AppColors.azulOscuro,
               ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: Text(
-            _mensaje,
-            key: ValueKey(_mensaje),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: _error ? Colors.red.shade700 : AppColors.azulOscuro,
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          child: Text(
-            _textoSeleccionado.isEmpty ? 'Elige una letra' : _textoSeleccionado,
-            key: ValueKey(_textoSeleccionado),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w900,
-              color: AppColors.texto,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextButton.icon(
-              onPressed: _seleccion.isEmpty
-                  ? null
-                  : () => setState(() {
-                      _seleccion.removeLast();
-                    }),
-              icon: const Icon(Icons.undo),
-              label: const Text('DESHACER'),
-            ),
-            TextButton.icon(
-              onPressed: _seleccion.isEmpty
-                  ? null
-                  : () => setState(() {
-                      _seleccion.clear();
-                    }),
-              icon: const Icon(Icons.close),
-              label: const Text('CANCELAR'),
-            ),
-            if (!_arrastrando)
-              FilledButton(
-                onPressed: _seleccion.isEmpty ? null : _verificar,
-                child: const Text('COMPROBAR'),
+          const SizedBox(height: 8),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: Text(
+              _textoSeleccionado.isEmpty
+                  ? 'Elige una letra'
+                  : _textoSeleccionado,
+              key: ValueKey(_textoSeleccionado),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.w900,
+                color: AppColors.texto,
               ),
-          ],
-        ),
-        if (_terminado) ...[
-          const SizedBox(height: 16),
-          _VictoriaNivel(
-            nivel: nivel.numero,
-            guardando: _guardando,
-            confirmado: _confirmado,
-            reintentar: _guardando || _confirmado ? null : _completarNivel,
-            volverANiveles: _guardando
-                ? null
-                : () => Navigator.of(context).pop(),
-            siguiente: _confirmado && nivel.numero < 5
-                ? () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (_) => SopaLetrasPage(nivel: nivel.numero + 1),
-                    ),
-                  )
-                : null,
+            ),
           ),
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: _seleccion.isEmpty
+                    ? null
+                    : () => setState(() {
+                        _seleccion.removeLast();
+                      }),
+                icon: const Icon(Icons.undo),
+                label: const Text('DESHACER'),
+              ),
+              TextButton.icon(
+                onPressed: _seleccion.isEmpty
+                    ? null
+                    : () => setState(() {
+                        _seleccion.clear();
+                      }),
+                icon: const Icon(Icons.close),
+                label: const Text('CANCELAR'),
+              ),
+              if (!_arrastrando)
+                FilledButton(
+                  onPressed: _seleccion.isEmpty ? null : _verificar,
+                  child: const Text('COMPROBAR'),
+                ),
+            ],
+          ),
+          if (_terminado) ...[
+            const SizedBox(height: 16),
+            _VictoriaNivel(
+              nivel: nivel.numero,
+              guardando: _guardando,
+              confirmado: _confirmado,
+              reintentar: _guardando || _confirmado ? null : _completarNivel,
+              volverANiveles: _guardando
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              siguiente: _confirmado && nivel.numero < 5
+                  ? () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (_) => SopaLetrasPage(nivel: nivel.numero + 1),
+                      ),
+                    )
+                  : null,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -685,6 +783,17 @@ class _VictoriaNivel extends StatelessWidget {
               onPressed: reintentar,
             ),
           ],
+          if (confirmado)
+            TextButton.icon(
+              onPressed: () =>
+                  Navigator.of(context).pushReplacement<void, void>(
+                    MaterialPageRoute(
+                      builder: (_) => SopaLetrasPage(nivel: nivel),
+                    ),
+                  ),
+              icon: const Icon(Icons.replay),
+              label: const Text('Volver a jugar'),
+            ),
           if (siguiente != null) ...[
             const SizedBox(height: 12),
             BotonAlojario(

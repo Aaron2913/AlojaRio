@@ -1,3 +1,4 @@
+import 'package:alojario/core/error/app_exception.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -28,7 +29,9 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
     'Coli': Color(0xFFE4D7FF),
   };
 
-  void _elegir(String opcion) => setState(() => personaje = opcion);
+  void _elegir(String opcion) {
+    if (!_confirmando) setState(() => personaje = opcion);
+  }
 
   Future<void> _confirmar() async {
     if (_confirmando) return;
@@ -49,8 +52,13 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo guardar el perfil. Comprueba tu conexión.'),
+        SnackBar(
+          content: Text(
+            AppException.mensaje(
+              e,
+              'No se pudo guardar el perfil. Inténtalo de nuevo.',
+            ),
+          ),
         ),
       );
     } finally {

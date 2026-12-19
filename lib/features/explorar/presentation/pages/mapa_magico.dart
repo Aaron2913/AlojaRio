@@ -27,8 +27,8 @@ class _MapaMagicoState extends State<MapaMagico> {
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 650),
         reverseTransitionDuration: const Duration(milliseconds: 400),
-        pageBuilder: (_, a, __) => BarriosZonaPage(zonaId: zona),
-        transitionsBuilder: (_, a, __, child) => FadeTransition(
+        pageBuilder: (_, a, _) => BarriosZonaPage(zonaId: zona),
+        transitionsBuilder: (_, a, _, child) => FadeTransition(
           opacity: a,
           child: ScaleTransition(
             scale: Tween<double>(
@@ -40,10 +40,11 @@ class _MapaMagicoState extends State<MapaMagico> {
         ),
       ),
     );
-    if (mounted)
+    if (mounted) {
       setState(() {
         _abriendo = false;
       });
+    }
   }
 
   Widget _marca(int zona, String nombre, Color color) => GestureDetector(

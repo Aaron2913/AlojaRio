@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/features/inicio/presentation/pages/inicio.dart';
 import 'package:alojario/features/inicio/presentation/widgets/tab_juegos.dart';
@@ -155,6 +156,13 @@ void main() {
     'El tablero de 18 objetos se adapta al girar y al ampliar el texto',
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      // Este caso también se ejecuta aislado. Desbloquear el tablero de 18 residuos.
+      final control = AppDependencies.jugadorController;
+      for (int n = 1; n < 5; n++) {
+        if (!control.completo(JuegoNivel.limpieza.actividad(n))) {
+          await control.completarNivel(JuegoNivel.limpieza, n);
+        }
+      }
       for (final size in const [
         Size(320, 640),
         Size(640, 320),

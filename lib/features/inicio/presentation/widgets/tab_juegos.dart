@@ -8,10 +8,69 @@ class TabJuegos extends StatelessWidget {
   const TabJuegos({
     super.key,
     required this.abrirJuego,
+    this.abrirNivel,
     this.completadas = const [],
     this.cobradas = const [],
   });
   final ValueChanged<String> abrirJuego;
+  final void Function(JuegoNivel, int)? abrirNivel;
+
+  Future<void> _elegir(BuildContext context, JuegoNivel juego) async {
+    final elegido = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            Text(
+              juego.titulo,
+              style: Theme.of(
+                ctx,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            for (int n = 1; n <= ProgressionNiveles.maximo; n++)
+              _fila(ctx, juego, n),
+          ],
+        ),
+      ),
+    );
+    if (context.mounted && elegido != null) abrirNivel?.call(juego, elegido);
+  }
+
+  Widget _fila(BuildContext context, JuegoNivel juego, int n) {
+    final id = juego.actividad(n);
+    final completo = completadas.contains(id);
+    final abierto = completo || n <= juego.siguiente(completadas);
+    final cobrado = ProgressionNiveles.cobrada(id, cobradas);
+    return ListTile(
+      key: Key('nivel_${juego.name}_$n'),
+      enabled: abierto,
+      leading: Icon(
+        completo
+            ? Icons.check_circle
+            : abierto
+            ? Icons.play_circle
+            : Icons.lock_outline,
+      ),
+      title: Text('Nivel $n · ${ProgressionNiveles.dificultad(n)}'),
+      subtitle: Text(
+        !abierto
+            ? 'Completa el nivel anterior'
+            : completo
+            ? 'Completado · Volver a jugar'
+            : cobrado
+            ? 'Premio cobrado'
+            : '+${juego.premio(n)} gotitas',
+      ),
+      onTap: abierto ? () => Navigator.pop(context, n) : null,
+    );
+  }
+
   final List<String> completadas;
 
   final List<String> cobradas;
@@ -42,7 +101,7 @@ class TabJuegos extends StatelessWidget {
               color: AppColors.azulOscuro,
               borderRadius: BorderRadius.circular(26),
               child: InkWell(
-                onTap: () => abrirJuego('clasifica'),
+                onTap: () => abrirJuego('clasificacion'),
                 borderRadius: BorderRadius.circular(26),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
@@ -87,9 +146,12 @@ class TabJuegos extends StatelessWidget {
                     icono: Icons.water_drop_outlined,
                     titulo: 'Limpia el río',
                     subtitulo: nivel(JuegoNivel.limpieza),
+                    elegir: abrirNivel == null
+                        ? null
+                        : () => _elegir(context, JuegoNivel.limpieza),
                     premio: premio(JuegoNivel.limpieza),
                     color: AppColors.naturaleza,
-                    onTap: () => abrirJuego('limpia'),
+                    onTap: () => abrirJuego('limpieza'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -98,6 +160,9 @@ class TabJuegos extends StatelessWidget {
                     icono: Icons.check_circle_outline,
                     titulo: 'Mito o verdad',
                     subtitulo: nivel(JuegoNivel.mito),
+                    elegir: abrirNivel == null
+                        ? null
+                        : () => _elegir(context, JuegoNivel.mito),
                     premio: premio(JuegoNivel.mito),
                     color: const Color(0xFFD6C8FF),
                     onTap: () => abrirJuego('mito'),
@@ -113,6 +178,9 @@ class TabJuegos extends StatelessWidget {
                     icono: Icons.favorite_border,
                     titulo: 'Memoria',
                     subtitulo: nivel(JuegoNivel.memoria),
+                    elegir: abrirNivel == null
+                        ? null
+                        : () => _elegir(context, JuegoNivel.memoria),
                     premio: premio(JuegoNivel.memoria),
                     color: const Color(0xFFFDD3C2),
                     onTap: () => abrirJuego('memoria'),
@@ -139,6 +207,9 @@ class TabJuegos extends StatelessWidget {
                     icono: Icons.grid_on,
                     titulo: 'Crucigrama',
                     subtitulo: nivel(JuegoNivel.crucigrama),
+                    elegir: abrirNivel == null
+                        ? null
+                        : () => _elegir(context, JuegoNivel.crucigrama),
                     premio: premio(JuegoNivel.crucigrama),
                     color: AppColors.recompensa,
                     onTap: () => abrirJuego('crucigrama'),
@@ -150,9 +221,12 @@ class TabJuegos extends StatelessWidget {
                     icono: Icons.recycling,
                     titulo: 'Clasifica residuos',
                     subtitulo: nivel(JuegoNivel.clasificacion),
+                    elegir: abrirNivel == null
+                        ? null
+                        : () => _elegir(context, JuegoNivel.clasificacion),
                     premio: premio(JuegoNivel.clasificacion),
                     color: AppColors.naturaleza,
-                    onTap: () => abrirJuego('clasifica'),
+                    onTap: () => abrirJuego('clasificacion'),
                   ),
                 ),
               ],
@@ -165,9 +239,12 @@ class TabJuegos extends StatelessWidget {
                     icono: Icons.quiz,
                     titulo: 'Trivia del agua',
                     subtitulo: nivel(JuegoNivel.trivia),
+                    elegir: abrirNivel == null
+                        ? null
+                        : () => _elegir(context, JuegoNivel.trivia),
                     premio: premio(JuegoNivel.trivia),
                     color: AppColors.juegos,
-                    onTap: () => abrirJuego('niveles'),
+                    onTap: () => abrirJuego('trivia'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -184,10 +261,19 @@ class TabJuegos extends StatelessWidget {
                         ? 'Completado ✓'
                         : '+${ProgressionNiveles.premioTriviaClasica} 💧',
                     color: AppColors.fondo,
-                    onTap: () => abrirJuego('trivia'),
+                    onTap: () => abrirJuego('clasica'),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            TarjetaJuego(
+              icono: Icons.thunderstorm_outlined,
+              titulo: JuegoNivel.sauces.titulo,
+              subtitulo: nivel(JuegoNivel.sauces),
+              premio: premio(JuegoNivel.sauces),
+              color: AppColors.fondo,
+              onTap: () => abrirJuego('sauces'),
             ),
             const SizedBox(height: 21),
           ],
@@ -206,11 +292,13 @@ class TarjetaJuego extends StatelessWidget {
     required this.premio,
     required this.color,
     required this.onTap,
+    this.elegir,
   });
   final IconData icono;
   final String titulo, subtitulo, premio;
   final Color color;
   final VoidCallback onTap;
+  final VoidCallback? elegir;
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
@@ -259,6 +347,12 @@ class TarjetaJuego extends StatelessWidget {
                 ),
               ),
             ),
+            if (elegir != null)
+              TextButton(
+                key: Key('elegir_$titulo'),
+                onPressed: elegir,
+                child: const Text('Ver niveles'),
+              ),
           ],
         ),
       ),

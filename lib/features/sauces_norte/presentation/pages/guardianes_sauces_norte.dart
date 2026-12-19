@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class _GuardianesSaucesNortePageState extends State<GuardianesSaucesNortePage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: AppDependencies.jugadorController,
-    builder: (_, __) => AlojarioPage(
+    builder: (_, _) => AlojarioPage(
       titulo: 'Guardianes de Sauces Norte',
       subtitulo:
           'El desafío de la lluvia · ilustración educativa, no mapa oficial de riesgo',
@@ -195,9 +196,9 @@ class _Estacion extends StatelessWidget {
                   ),
                   Text(
                     completada
-                        ? 'COMPLETADO · ★★★'
+                        ? 'COMPLETADO · Practicar'
                         : disponible
-                        ? 'DISPONIBLE'
+                        ? 'DISPONIBLE · +${JuegoNivel.sauces.premio(mision.nivel)} 💧'
                         : 'BLOQUEADO',
                     style: const TextStyle(
                       fontSize: 11,
@@ -223,7 +224,9 @@ class NivelSaucesNortePage extends StatefulWidget {
   State<NivelSaucesNortePage> createState() => _NivelSaucesNortePageState();
 }
 
-class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
+class _NivelSaucesNortePageState extends State<NivelSaucesNortePage>
+    with PartidaConAvance<NivelSaucesNortePage> {
+  bool _error = false;
   int _indice = 0;
   int? _elegida;
   bool _guardando = false;
@@ -238,13 +241,42 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
   void initState() {
     super.initState();
     _explorando = const {1, 2, 5}.contains(widget.mision.nivel);
+    iniciarAvance(JuegoNivel.sauces, widget.mision.nivel, (estado) {
+      final lista = estado['hallazgos'];
+      if (lista is List) {
+        _hallazgos.addAll(
+          lista.whereType<int>().where((i) => i >= 0 && i < _metaHallazgos),
+        );
+      }
+      if (_exploracionLista && estado['explorando'] == false) {
+        _explorando = false;
+      }
+      final i = estado['indice'];
+      if (!_explorando &&
+          i is int &&
+          i >= 0 &&
+          i < widget.mision.preguntas.length) {
+        _indice = i;
+      }
+    });
   }
 
   int get _metaHallazgos => widget.mision.nivel == 1 ? 6 : 3;
   bool get _exploracionLista => _hallazgos.length >= _metaHallazgos;
 
+  void _guardarPaso() => guardarPaso({
+    'indice': _indice,
+    'explorando': _explorando,
+    'hallazgos': _hallazgos.toList(),
+  });
+
   void _descubrir(int indice) {
     setState(() {
+      if (widget.mision.nivel == 5 && _hallazgos.contains(indice)) {
+        _hallazgos.remove(indice);
+        _mensaje = 'Tarea pendiente de revisar.';
+        return;
+      }
       _hallazgos.add(indice);
       _mensaje = switch (widget.mision.nivel) {
         1 =>
@@ -254,6 +286,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
         _ => '¡Tarea añadida al tablero de preparación comunitaria!',
       };
     });
+    _guardarPaso();
   }
 
   Widget _actividadExploracion() {
@@ -275,6 +308,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
               scale: _hallazgos.contains(i) ? 1.08 : 1,
               duration: const Duration(milliseconds: 220),
               child: ActionChip(
+                key: Key('hallazgo_$i'),
                 avatar: Icon(objetos[i].$1),
                 label: Text(
                   '${_hallazgos.contains(i) ? '✓ ' : ''}${objetos[i].$2}',
@@ -310,6 +344,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
           const SizedBox(height: 10),
           for (var i = 0; i < puntos.length; i++)
             ListTile(
+              key: Key('hallazgo_$i'),
               onTap: () => _descubrir(i),
               leading: Icon(
                 _hallazgos.contains(i)
@@ -334,6 +369,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
         ),
         for (var i = 0; i < tareas.length; i++)
           CheckboxListTile(
+            key: Key('hallazgo_$i'),
             value: _hallazgos.contains(i),
             onChanged: (_) => _descubrir(i),
             title: Text(tareas[i]),
@@ -350,10 +386,11 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
           ? '¡Excelente! ${_d.explicacion}'
           : 'Buen intento. ${_d.explicacion}';
     });
-    if (i != _d.correcta)
+    if (i != _d.correcta) {
       Future<void>.delayed(const Duration(milliseconds: 850), () {
         if (mounted) setState(() => _elegida = null);
       });
+    }
   }
 
   Future<void> _continuar() async {
@@ -364,6 +401,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
         _elegida = null;
         _mensaje = '¡Siguiente desafío!';
       });
+      _guardarPaso();
       return;
     }
     setState(() => _guardando = true);
@@ -372,16 +410,19 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
         JuegoNivel.sauces,
         widget.mision.nivel,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _terminado = true;
           _mensaje = resultado.mensajePremio;
         });
+      }
     } catch (_) {
-      if (mounted)
-        setState(
-          () => _mensaje = 'No se pudo confirmar. Reintenta el guardado.',
-        );
+      if (mounted) {
+        setState(() {
+          _error = true;
+          _mensaje = 'No se pudo confirmar. Reintenta el guardado.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -389,8 +430,9 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_terminado)
+    if (_terminado) {
       return AlojarioPage(
+        barraInferior: false,
         titulo: '¡Estación completada!',
         subtitulo: widget.mision.titulo,
         pestanaActiva: 1,
@@ -403,7 +445,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 700),
-            builder: (_, v, __) => Row(
+            builder: (_, v, _) => Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
                 3,
@@ -432,21 +474,35 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
               ),
             ),
           const SizedBox(height: 12),
-          BotonAlojario(
-            texto: 'VOLVER A ESTACIONES',
-            onPressed: () => Navigator.pop(context),
+          AccionesNivel(
+            juego: JuegoNivel.sauces,
+            nivel: widget.mision.nivel,
+            volver: 'VOLVER A ESTACIONES',
+            crear: (n) => NivelSaucesNortePage(
+              mision: MisionesSaucesLocalDataSource.niveles[n - 1],
+            ),
           ),
         ],
       );
-    return AlojarioPage(
+    }
+    return partida(
+      iniciada: _hallazgos.isNotEmpty || _indice > 0 || _elegida != null,
+      guardando: _guardando,
       titulo: widget.mision.titulo,
       subtitulo: widget.mision.descripcion,
-      pestanaActiva: 1,
       children: [
         TweenAnimationBuilder<double>(
-          tween: Tween(end: (_indice + 1) / widget.mision.preguntas.length),
+          tween: Tween(
+            end: _explorando
+                ? _hallazgos.length / (_metaHallazgos * 4)
+                : (_indice +
+                          (_elegida == _d.correcta ? 1 : 0) +
+                          (_exploracionLista ? 1 : 0)) /
+                      (widget.mision.preguntas.length +
+                          (_exploracionLista ? 1 : 0)),
+          ),
           duration: const Duration(milliseconds: 400),
-          builder: (_, v, __) => LinearProgressIndicator(
+          builder: (_, v, _) => LinearProgressIndicator(
             value: v,
             minHeight: 10,
             borderRadius: BorderRadius.circular(10),
@@ -465,6 +521,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
             onPressed: _exploracionLista
                 ? () => setState(() {
                     _explorando = false;
+                    _guardarPaso();
                     _mensaje =
                         '¡Exploración completa! Ahora aplica lo aprendido.';
                   })
@@ -499,6 +556,7 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
                     : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 child: ListTile(
+                  key: Key('opcion_$i'),
                   onTap: () => _responder(i),
                   leading: CircleAvatar(child: Text('${i + 1}')),
                   title: Text(
@@ -512,6 +570,8 @@ class _NivelSaucesNortePageState extends State<NivelSaucesNortePage> {
             BotonAlojario(
               texto: _guardando
                   ? 'GUARDANDO…'
+                  : _error
+                  ? 'REINTENTAR GUARDADO'
                   : _indice == widget.mision.preguntas.length - 1
                   ? 'COMPLETAR ESTACIÓN'
                   : 'SIGUIENTE DESAFÍO',

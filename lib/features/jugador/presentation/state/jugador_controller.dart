@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:alojario/features/retos/domain/reto_sector.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
@@ -5,21 +7,21 @@ import 'package:alojario/features/jugador/domain/entities/resultado_actividad.da
 import '../../domain/entities/jugador.dart';
 import '../../domain/entities/accesorio.dart';
 import '../../domain/repositories/jugador_repository.dart';
-import '../../domain/repositories/jugador_cloud_actions.dart';
 import '../../domain/usecases/comprar_accesorio.dart';
 import '../../domain/usecases/guardar_jugador.dart';
 import '../../domain/usecases/registrar_resultado.dart';
-import '../../domain/usecases/otorgar_gotitas.dart';
+import 'package:alojario/core/error/app_exception.dart';
 
 /// Controla el estado compartido. En modo nube ESPERA a PostgreSQL antes de
 /// actualizar la pantalla: el dispositivo no inventa saldos ni compras.
 class JugadorController extends ChangeNotifier {
   JugadorController(this._repository);
   final JugadorRepository _repository;
-  JugadorCloudActions? get _cloud => _repository is JugadorCloudActions
-      ? _repository as JugadorCloudActions
-      : null;
-  bool get conectadoANube => _cloud != null;
+  bool get conectadoANube => _repository.enNube;
+  Future<void>? _cola;
+  bool _cerrado = false;
+  AppException? _pendiente;
+  AppException? get errorSincronizacion => _pendiente;
   int _operaciones = 0;
   bool get ocupado => _operaciones > 0;
   Jugador? get jugador => _repository.obtener();
@@ -41,76 +43,79 @@ class JugadorController extends ChangeNotifier {
         : juego.premio(nivel);
   }
 
-  // Se usa para retomar un tablero sin guardar los datos del niño en el dispositivo.
-  final Map<String, Map<String, dynamic>> _partidasDemo = {};
-
-  Future<Map<String, dynamic>?> cargarProgresoJuego(String juego) async =>
-      _cloud != null ? _cloud!.leerProgresoJuego(juego) : _partidasDemo[juego];
+  Future<Map<String, dynamic>?> cargarProgresoJuego(String juego) => _ejecutar(
+    () => _repository.leerProgresoJuego(juego),
+    afectaPerfil: false,
+  );
 
   Future<void> guardarProgresoJuego(
     String juego,
     Map<String, dynamic> datos,
   ) async {
-    if (_cloud != null) {
-      await _cloud!.guardarProgresoJuego(juego, datos);
-    } else {
-      _partidasDemo[juego] = datos;
+    final copia = jsonDecode(jsonEncode(datos)) as Map<String, dynamic>;
+    return _ejecutar(
+      () => _repository.guardarProgresoJuego(juego, copia),
+      afectaPerfil: false,
+    );
+  }
+
+  Future<void> recargar() => _ejecutar(_repository.cargar);
+
+  // Cada operación espera a la anterior, incluso si aquella falló. El error
+  // llega a quien lanzó la operación sin bloquear los siguientes reintentos.
+  Future<T> _ejecutar<T>(
+    Future<T> Function() accion, {
+    bool afectaPerfil = true,
+  }) async {
+    if (_cerrado) throw StateError('Controlador cerrado');
+    final anterior = _cola;
+    final fin = Completer<void>();
+    _cola = fin.future;
+    _operaciones++;
+    if (afectaPerfil) notifyListeners();
+    try {
+      if (anterior != null) await anterior;
+      final resultado = await accion();
+      if (afectaPerfil) _pendiente = null;
+      return resultado;
+    } on AppException catch (error) {
+      if (afectaPerfil && conectadoANube) _pendiente = error;
+      rethrow;
+    } finally {
+      _operaciones--;
+      if (_cola == fin.future) _cola = null;
+      fin.complete();
+      if (!_cerrado) notifyListeners();
     }
   }
 
-  void recargar() => notifyListeners();
-
-  Future<T> _ejecutar<T>(Future<T> Function() accion) async {
-    _operaciones++;
-    notifyListeners();
-    try {
-      return await accion();
-    } finally {
-      _operaciones--;
-      notifyListeners();
-    }
+  @override
+  void dispose() {
+    _cerrado = true;
+    super.dispose();
   }
 
   Future<void> seleccionar({
     required String nombre,
     required String personaje,
-  }) async {
-    await _ejecutar(() async {
-      if (_cloud != null) {
-        await _cloud!.registrar(nombre: nombre, personaje: personaje);
-      } else {
-        GuardarJugador(_repository)(nombre: nombre, personaje: personaje);
-      }
-    });
-  }
+  }) => _ejecutar(
+    () => GuardarJugador(_repository)(nombre: nombre, personaje: personaje),
+  );
 
   Future<void> cambiarMascota(String personaje) async {
-    if (!const {'Goti', 'Tuga', 'Coli'}.contains(personaje)) {
-      throw ArgumentError.value(personaje, 'personaje', 'Compañero no válido');
-    }
-    await _ejecutar(() async {
-      if (_cloud != null) {
-        await _cloud!.actualizarMascota(personaje);
-        return;
-      }
-      final actual = jugador;
-      if (actual == null) throw StateError('No existe un perfil activo.');
-      _repository.guardar(actual.copyWith(personaje: personaje));
-    });
+    GuardarJugador.validarMascota(personaje);
+    await _ejecutar(() => _repository.actualizarMascota(personaje));
   }
 
   Future<bool> otorgar({
     required String actividad,
     required int cantidad,
-  }) async => _ejecutar(() async {
-    if (_cloud != null) {
-      return (await _cloud!.completarActividad(actividad)).premio > 0;
+  }) async {
+    if (actividad.trim().isEmpty || cantidad <= 0) {
+      throw ArgumentError('Recompensa inválida');
     }
-    return OtorgarGotitas(_repository)(
-      actividad: actividad,
-      cantidad: cantidad,
-    );
-  });
+    return (await _registrarReto(actividad, cantidad)).premio > 0;
+  }
 
   Future<ResultadoActividad> completarNivel(
     JuegoNivel juego,
@@ -121,7 +126,9 @@ class JugadorController extends ChangeNotifier {
       throw StateError('Completa primero el nivel anterior.');
     }
     if (juego == JuegoNivel.trivia
-        ? puntaje == null || puntaje < 2
+        ? puntaje == null ||
+              puntaje < 2 ||
+              puntaje > const [5, 6, 7, 8, 10][nivel - 1]
         : puntaje != null) {
       throw ArgumentError('Puntaje inválido para esta actividad.');
     }
@@ -164,43 +171,16 @@ class JugadorController extends ChangeNotifier {
     String id,
     int premio, {
     int? puntaje,
-  }) => _ejecutar(() async {
-    if (_cloud != null) return _cloud!.completarActividad(id, puntaje: puntaje);
-    final actual = jugador;
-    if (actual == null) throw StateError('No existe un perfil activo.');
-    final nueva = !actual.retosCompletados.contains(id);
-    final cobrada = actual.cobro(id);
-    final importe = nueva && !cobrada && premio > 0 ? premio : 0;
-    if (nueva) {
-      final actualizado = actual.copyWith(
-        retosCompletados: [...actual.retosCompletados, id],
-      );
-      _repository.guardar(
-        importe == 0
-            ? actualizado
-            : OtorgarGotitas.acreditar(actualizado, id, importe),
-      );
-    }
-    return ResultadoActividad(
-      nueva: nueva,
-      premio: importe,
-      yaCobrada: cobrada,
-    );
-  });
+  }) => _ejecutar(
+    () => _repository.completarActividad(
+      id,
+      puntaje: puntaje,
+      premioLocal: premio,
+    ),
+  );
 
-  Future<ResultadoActividad> finalizarTrivia(int puntos) => _ejecutar(() async {
-    const id = ProgressionNiveles.triviaClasica;
-    if (_cloud != null) return _cloud!.completarActividad(id, puntaje: puntos);
-    if (jugador == null) throw StateError('No existe un perfil activo.');
-    RegistrarResultado(_repository).trivia(puntos);
-    const importe = ProgressionNiveles.premioTriviaClasica;
-    final nueva = OtorgarGotitas(_repository)(actividad: id, cantidad: importe);
-    return ResultadoActividad(
-      nueva: nueva,
-      premio: nueva ? importe : 0,
-      yaCobrada: !nueva,
-    );
-  });
+  Future<ResultadoActividad> finalizarTrivia(int puntos) =>
+      _ejecutar(() => RegistrarResultado(_repository).trivia(puntos));
 
   Future<bool> registrarTrivia(int puntos) async =>
       (await finalizarTrivia(puntos)).premio > 0;
@@ -208,23 +188,11 @@ class JugadorController extends ChangeNotifier {
   Future<bool> completarMision() async =>
       (await completarNivel(JuegoNivel.limpieza, 1)).premio > 0;
 
-  Future<ResultadoCompra> comprar(String id) async => _ejecutar(() async {
-    if (_cloud != null) return _cloud!.comprarAccesorio(id);
-    return ComprarAccesorio(_repository)(id);
-  });
+  Future<ResultadoCompra> comprar(String id) =>
+      _ejecutar(() => _repository.comprarAccesorio(id));
 
-  Future<bool> equipar(String id) async => _ejecutar(() async {
-    if (_cloud != null) return _cloud!.equiparAccesorio(id);
-    final actual = jugador;
-    if (actual == null || !actual.accesorios.contains(id)) return false;
-    _repository.guardar(
-      actual.copyWith(
-        accesorioEquipado: id == 'mochila' ? actual.accesorioEquipado : id,
-        accesorioEspalda: id == 'mochila' ? 'mochila' : actual.accesorioEspalda,
-      ),
-    );
-    return true;
-  });
+  Future<bool> equipar(String id) =>
+      _ejecutar(() => _repository.equiparAccesorio(id));
 
   String? get nombreAccesorio {
     final id = accesorioEquipado;

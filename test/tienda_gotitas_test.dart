@@ -6,7 +6,9 @@ import 'package:alojario/features/jugador/domain/usecases/comprar_accesorio.dart
 
 void main() {
   test('La compra descuenta gotitas, equipa y no permite duplicados', () async {
-    final c = JugadorController(JugadorRepositoryImpl(JugadorMemoryDataSource()));
+    final c = JugadorController(
+      JugadorRepositoryImpl(JugadorMemoryDataSource()),
+    );
     await c.seleccionar(nombre: 'María', personaje: 'Coli');
     expect(await c.comprar('sombrero'), ResultadoCompra.saldoInsuficiente);
     expect(c.gotitas, 0);
@@ -26,7 +28,9 @@ void main() {
   });
 
   test('Las gotitas por misión sólo se abonan una vez', () async {
-    final c = JugadorController(JugadorRepositoryImpl(JugadorMemoryDataSource()));
+    final c = JugadorController(
+      JugadorRepositoryImpl(JugadorMemoryDataSource()),
+    );
     await c.seleccionar(nombre: 'Leo', personaje: 'Goti');
     expect(await c.completarReto('sopa_letras', premio: 20), isTrue);
     expect(await c.completarReto('sopa_letras', premio: 20), isFalse);

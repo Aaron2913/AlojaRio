@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -13,7 +14,8 @@ class Trivia extends StatefulWidget {
   State<Trivia> createState() => _TriviaState();
 }
 
-class _TriviaState extends State<Trivia> {
+class _TriviaState extends State<Trivia> with PartidaConAvance<Trivia> {
+  final _respuestas = <int>[];
   late final TriviaController controller;
   bool _verPista = false;
   static const pistas = <String>[
@@ -29,6 +31,18 @@ class _TriviaState extends State<Trivia> {
     super.initState();
     controller = TriviaController(AppDependencies.obtenerPreguntas());
     controller.addListener(_actualizar);
+    iniciarAvance(null, 1, (estado) {
+      final lista = estado['respuestas'];
+      if (lista is! List || lista.length > controller.preguntas.length) return;
+      for (final i in lista) {
+        if (i is! int || i < 0 || i >= controller.actual!.opciones.length) {
+          break;
+        }
+        _respuestas.add(i);
+        controller.responder(i);
+        controller.siguiente();
+      }
+    });
   }
 
   void _actualizar() {
@@ -43,12 +57,17 @@ class _TriviaState extends State<Trivia> {
   }
 
   void _siguiente() {
+    if (!controller.respondido || controller.terminado) return;
+    _respuestas.add(controller.respuestaElegida!);
+    guardarPaso({'respuestas': _respuestas});
     setState(() => _verPista = false);
     controller.siguiente();
   }
 
   void _reiniciar() {
     setState(() => _verPista = false);
+    _respuestas.clear();
+    guardarPaso({'respuestas': _respuestas});
     controller.reiniciar();
   }
 
@@ -56,9 +75,10 @@ class _TriviaState extends State<Trivia> {
   Widget build(BuildContext context) {
     final terminado = controller.terminado;
     if (terminado) {
-      return AlojarioPage(
+      return partida(
+        iniciada: true,
+        guardando: false,
         titulo: '¡Trivia terminada!',
-        pestanaActiva: 2,
         subtitulo: '¡Gracias por aprender a proteger el agua!',
         children: [
           const MascotaGuia(
@@ -109,10 +129,11 @@ class _TriviaState extends State<Trivia> {
     final elegida = controller.respuestaElegida;
     final respondida = controller.respondido;
     final correcta = respondida && elegida == p.indiceCorrecto;
-    return AlojarioPage(
+    return partida(
+      iniciada: controller.preguntaActual > 0 || respondida,
+      guardando: false,
       titulo: 'Trivia del agua',
-      pestanaActiva: 2,
-      subtitulo: '¡Tu compañero te ayuda a cuidar Loja!',
+      subtitulo: 'Elige una respuesta y revisa las pistas de tu compañero.',
       children: [
         MascotaGuia(
           compacta: true,
@@ -148,7 +169,9 @@ class _TriviaState extends State<Trivia> {
         const SizedBox(height: 8),
         TweenAnimationBuilder<double>(
           tween: Tween(
-            end: (controller.preguntaActual + 1) / controller.preguntas.length,
+            end:
+                (controller.preguntaActual + (respondida ? 1 : 0)) /
+                controller.preguntas.length,
           ),
           duration: const Duration(milliseconds: 410),
           builder: (context, v, child) => LinearProgressIndicator(
@@ -228,6 +251,7 @@ class _TriviaState extends State<Trivia> {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(19),
+                key: Key('opcion_$i'),
                 onTap: respondida ? null : () => controller.responder(i),
                 child: Padding(
                   padding: const EdgeInsets.all(15),

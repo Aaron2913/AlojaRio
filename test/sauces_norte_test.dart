@@ -22,15 +22,18 @@ void main() {
     expect(niveles.every((n) => n.preguntas.length == 3), isTrue);
   });
 
-  test('los dos barrios Sauces existen y comparten los mismos IDs de misión', () {
-    const repositorio = BarrioRepositoryLocal();
-    expect(repositorio.obtener('sauces_i').zonaId, 3);
-    expect(repositorio.obtener('sauces_ii').zonaId, 3);
-    expect(
-      MisionesSaucesLocalDataSource.niveles.first.actividadId,
-      'sauces_norte_nivel_1',
-    );
-  });
+  test(
+    'los dos barrios Sauces existen y comparten los mismos IDs de misión',
+    () {
+      const repositorio = BarrioRepositoryLocal();
+      expect(repositorio.obtener('sauces_i').zonaId, 3);
+      expect(repositorio.obtener('sauces_ii').zonaId, 3);
+      expect(
+        MisionesSaucesLocalDataSource.niveles.first.actividadId,
+        'sauces_norte_nivel_1',
+      );
+    },
+  );
 
   test('el contenido distingue drenaje urbano y marca las simulaciones', () {
     final textos = MisionesSaucesLocalDataSource.niveles

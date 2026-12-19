@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:alojario/core/theme/app_colors.dart';
 
 /// Esquema animado, NO cartografía a escala. Dos recorridos independientes
 /// confluyen cerca de la Puerta de la Ciudad y continúan hacia el norte.

@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -18,7 +19,7 @@ class LimpiaRio extends StatefulWidget {
 }
 
 class _LimpiaRioState extends State<LimpiaRio>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, PartidaConAvance<LimpiaRio> {
   late final LimpiezaController controller;
   late final AnimationController _olas;
   bool _guardando = false;
@@ -30,6 +31,14 @@ class _LimpiaRioState extends State<LimpiaRio>
     super.initState();
     controller = LimpiezaController(nivel: widget.nivel);
     controller.addListener(_actualizar);
+    iniciarAvance(JuegoNivel.limpieza, widget.nivel, (estado) {
+      final ids = estado['recogidos'];
+      if (ids is List) {
+        for (final id in ids.whereType<String>()) {
+          controller.recoger(id);
+        }
+      }
+    });
     _olas = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2300),
@@ -77,34 +86,22 @@ class _LimpiaRioState extends State<LimpiaRio>
     }
   }
 
-  Future<void> _confirmarSalida() async {
-    if (_guardando) return;
-    final salir = await showDialog<bool>(
-      context: context,
-      builder: (dialogo) => AlertDialog(
-        title: const Text('¿Salir de la partida?'),
-        content: const Text(
-          'Si sales ahora, tendrás que volver a recoger los residuos de esta partida.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogo, true),
-            child: const Text('Salir'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogo, false),
-            child: const Text('Seguir jugando'),
-          ),
+  void _recoger(String id) {
+    if (controller.recoger(id)) {
+      guardarPaso({
+        'recogidos': [
+          for (final r in controller.tablero)
+            if (controller.recogido(r.id)) r.id,
         ],
-      ),
-    );
-    if (mounted && salir == true) Navigator.pop(context);
+      });
+    }
   }
 
   void _reiniciar() {
     _resultado = null;
     _error = false;
     controller.reiniciar();
+    guardarPaso({'recogidos': <String>[]});
     Scrollable.ensureVisible(_tableroKey.currentContext ?? context);
   }
 
@@ -113,204 +110,183 @@ class _LimpiaRioState extends State<LimpiaRio>
   @override
   Widget build(BuildContext context) {
     final cantidad = controller.puntos;
-    const juego = JuegoNivel.limpieza;
-    final control = AppDependencies.jugadorController;
-    final premio = control.premioDisponible(juego, widget.nivel);
-    final estado = _resultado != null
-        ? 'Nivel completado'
-        : premio == 0
-        ? 'Práctica sin premio adicional'
-        : '+$premio gotitas';
     final faltan = controller.objetivo - cantidad;
-    return PopScope<void>(
-      canPop: cantidad == 0 || _resultado != null,
-      onPopInvokedWithResult: (salio, _) {
-        if (!salio) _confirmarSalida();
-      },
-      child: AlojarioPage(
-        barraInferior: false,
-        titulo: '¡Rescatemos el río!',
-        pestanaActiva: 2,
-        subtitulo:
-            'Nivel ${widget.nivel} de ${ProgressionNiveles.maximo} · $estado',
-        children: [
-          MascotaGuia(
-            compacta: true,
-            mensaje: controller.terminado
-                ? '¡Lo logramos! ¡El río está mucho más limpio!'
-                : faltan == 1
-                ? '¡Solo falta un residuo! Tócalo para recogerlo.'
-                : 'Quedan $faltan residuos. Tócalos para recogerlos.',
+    return partida(
+      iniciada: cantidad > 0,
+      guardando: _guardando,
+      terminada: _resultado != null,
+      titulo: '¡Rescatemos el río!',
+      subtitulo:
+          'Recoge los residuos y deja a salvo las plantas y los animales.',
+      children: [
+        MascotaGuia(
+          compacta: true,
+          mensaje: controller.terminado
+              ? '¡Lo logramos! ¡El río está mucho más limpio!'
+              : faltan == 1
+              ? '¡Solo falta un residuo! Tócalo para recogerlo.'
+              : 'Quedan $faltan residuos. Tócalos para recogerlos.',
+        ),
+        const SizedBox(height: 16),
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: cantidad / controller.objetivo),
+          duration: const Duration(milliseconds: 420),
+          builder: (context, val, child) => LinearProgressIndicator(
+            value: val,
+            color: AppColors.naturaleza,
+            minHeight: 12,
+            borderRadius: BorderRadius.circular(12),
+            backgroundColor: Colors.white,
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            children: [
-              const Text(
-                'MISIÓN: CUIDAR EL RÍO',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.azulOscuro,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                '$cantidad / ${controller.objetivo}',
-                style: const TextStyle(
-                  color: AppColors.azulOscuro,
-                  fontWeight: FontWeight.w900,
-                ),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          key: _tableroKey,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: const Color(0xFFCBF4FF),
+            borderRadius: BorderRadius.circular(27),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1C157AB8),
+                blurRadius: 15,
+                offset: Offset(0, 7),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          TweenAnimationBuilder<double>(
-            tween: Tween(end: cantidad / controller.objetivo),
-            duration: const Duration(milliseconds: 420),
-            builder: (context, val, child) => LinearProgressIndicator(
-              value: val,
-              color: AppColors.naturaleza,
-              minHeight: 12,
-              borderRadius: BorderRadius.circular(12),
-              backgroundColor: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            key: _tableroKey,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: const Color(0xFFCBF4FF),
-              borderRadius: BorderRadius.circular(27),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1C157AB8),
-                  blurRadius: 15,
-                  offset: Offset(0, 7),
-                ),
-              ],
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: AnimatedBuilder(
-                      animation: _olas,
-                      builder: (context, _) => CustomPaint(
-                        painter: _PaisajeRio(
-                          ola: _olas.value,
-                          limpio: controller.terminado,
-                        ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _olas,
+                    builder: (context, _) => CustomPaint(
+                      painter: _PaisajeRio(
+                        ola: _olas.value,
+                        limpio: controller.terminado,
                       ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
-                  child: Column(
-                    children: [
-                      Chip(
-                        avatar: const Icon(Icons.water, size: 20),
-                        label: Text(
-                          controller.terminado
-                              ? '¡RÍO LIMPIO!'
-                              : '¡A CUIDARLO!',
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+                child: Column(
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Chip(
+                          avatar: const Icon(Icons.water, size: 20),
+                          label: Text(
+                            controller.terminado
+                                ? '¡RÍO LIMPIO!'
+                                : '¡A CUIDARLO!',
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 75),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        runSpacing: 10,
-                        children: [
-                          for (final residuo in controller.tablero)
-                            _residuo(residuo),
-                        ],
-                      ),
-                    ],
-                  ),
+                        Text(
+                          '$cantidad / ${controller.objetivo}',
+                          style: const TextStyle(
+                            color: AppColors.azulOscuro,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 38),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 10,
+                      children: [
+                        for (final residuo in controller.tablero)
+                          _residuo(residuo),
+                      ],
+                    ),
+                  ],
                 ),
-                if (controller.terminado)
-                  const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 90,
-                    color: Color(0xFFFFD45D),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              _insignia('Botella', controller.recogido('botella')),
-              const SizedBox(width: 7),
-              _insignia('Lata', controller.recogido('lata')),
-              const SizedBox(width: 7),
-              _insignia('Papel', controller.recogido('papel')),
+              ),
+              if (controller.terminado)
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 90,
+                  color: Color(0xFFFFD45D),
+                ),
             ],
           ),
-          const SizedBox(height: 18),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
-            child: AlojarioCard(
-              key: ValueKey(cantidad),
-              color: controller.terminado
-                  ? AppColors.naturaleza
-                  : AppColors.crema,
-              child: Text(
-                _error
-                    ? 'No se pudo confirmar el guardado. Puedes reintentar sin repetir la partida.'
-                    : _resultado != null
-                    ? '¡Progreso guardado! ${_resultado!.mensajePremio}'
-                    : controller.terminado
-                    ? '¡Misión cumplida! Guarda tu progreso.'
-                    : '¡Ya recogiste $cantidad de ${controller.objetivo} residuos! Sigue así.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.texto,
-                ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            _insignia('Botella', controller.recogido('botella')),
+            const SizedBox(width: 7),
+            _insignia('Lata', controller.recogido('lata')),
+            const SizedBox(width: 7),
+            _insignia('Papel', controller.recogido('papel')),
+          ],
+        ),
+        const SizedBox(height: 18),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 400),
+          child: AlojarioCard(
+            key: ValueKey(cantidad),
+            color: controller.terminado
+                ? AppColors.naturaleza
+                : AppColors.crema,
+            child: Text(
+              _error
+                  ? 'No se pudo confirmar el guardado. Puedes reintentar sin repetir la partida.'
+                  : _resultado != null
+                  ? '¡Progreso guardado! ${_resultado!.mensajePremio}'
+                  : controller.terminado
+                  ? '¡Misión cumplida! Guarda tu progreso.'
+                  : '¡Ya recogiste $cantidad de ${controller.objetivo} residuos! Sigue así.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: AppColors.texto,
               ),
             ),
           ),
-          if (controller.terminado) ...[
-            const SizedBox(height: 16),
-            if (_resultado == null)
+        ),
+        if (controller.terminado) ...[
+          const SizedBox(height: 16),
+          if (_resultado == null)
+            BotonAlojario(
+              key: const Key('guardar_limpieza'),
+              texto: _guardando
+                  ? 'GUARDANDO…'
+                  : _error
+                  ? 'REINTENTAR'
+                  : 'GUARDAR MISIÓN',
+              onPressed: _guardando ? null : _guardar,
+            )
+          else ...[
+            if (widget.nivel < ProgressionNiveles.maximo)
               BotonAlojario(
-                key: const Key('guardar_limpieza'),
-                texto: _guardando
-                    ? 'GUARDANDO…'
-                    : _error
-                    ? 'REINTENTAR'
-                    : 'GUARDAR MISIÓN',
-                onPressed: _guardando ? null : _guardar,
-              )
-            else ...[
-              if (widget.nivel < ProgressionNiveles.maximo)
-                BotonAlojario(
-                  texto: 'SIGUIENTE NIVEL',
-                  onPressed: () =>
-                      Navigator.of(context).pushReplacement<void, void>(
-                        MaterialPageRoute(
-                          builder: (_) => LimpiaRio(nivel: widget.nivel + 1),
-                        ),
+                texto: 'SIGUIENTE NIVEL',
+                onPressed: () =>
+                    Navigator.of(context).pushReplacement<void, void>(
+                      MaterialPageRoute(
+                        builder: (_) => LimpiaRio(nivel: widget.nivel + 1),
                       ),
-                ),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Volver'),
+                    ),
               ),
-            ],
             TextButton(
-              onPressed: _guardando ? null : _reiniciar,
-              child: const Text('Volver a limpiar'),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Volver'),
             ),
           ],
+          TextButton(
+            onPressed: _guardando ? null : _reiniciar,
+            child: const Text('Volver a limpiar'),
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -374,7 +350,7 @@ class _LimpiaRioState extends State<LimpiaRio>
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               key: ValueKey('residuo_${residuo.id}'),
-              onTap: tomado ? null : () => controller.recoger(residuo.id),
+              onTap: tomado ? null : () => _recoger(residuo.id),
               borderRadius: BorderRadius.circular(16),
               child: SizedBox(
                 width: 80,

@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
@@ -56,7 +57,8 @@ class MitoVerdadPage extends StatefulWidget {
   State<MitoVerdadPage> createState() => _MitoVerdadPageState();
 }
 
-class _MitoVerdadPageState extends State<MitoVerdadPage> {
+class _MitoVerdadPageState extends State<MitoVerdadPage>
+    with PartidaConAvance<MitoVerdadPage> {
   late final List<(String, bool, String, IconData)> preguntas;
   static const _nivel1 = <(String, bool, String, IconData)>[
     (
@@ -290,7 +292,6 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
 
   int indice = 0;
   bool? _respuestaElegida;
-  bool _procesando = false;
   bool _guardando = false;
   bool _terminado = false;
   String _mensajePremio = '';
@@ -300,29 +301,30 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
   void initState() {
     super.initState();
     preguntas = _niveles[widget.nivel.clamp(1, 5)]!;
+    iniciarAvance(JuegoNivel.mito, widget.nivel, (estado) {
+      final n = estado['pregunta'];
+      if (n is int && n >= 0 && n < preguntas.length) indice = n;
+    });
   }
 
-  Future<void> responder(bool valor) async {
-    if (_procesando || _guardando || _terminado) return;
-    setState(() {
-      _respuestaElegida = valor;
-      _procesando = true;
-    });
+  void responder(bool valor) {
+    if (_respuestaElegida != null || _guardando || _terminado) return;
+    setState(() => _respuestaElegida = valor);
+  }
 
-    // La explicación permanece visible brevemente antes de cambiar de tarjeta.
-    await Future<void>.delayed(const Duration(milliseconds: 1450));
-    if (!mounted) return;
-
-    if (indice < preguntas.length - 1) {
+  void _continuar() {
+    if (_guardando || _respuestaElegida == null || _terminado) return;
+    if (_respuestaElegida != preguntas[indice].$2) {
+      setState(() => _respuestaElegida = null);
+    } else if (indice < preguntas.length - 1) {
       setState(() {
         indice++;
         _respuestaElegida = null;
-        _procesando = false;
       });
-      return;
+      guardarPaso({'pregunta': indice});
+    } else {
+      _guardarResultado();
     }
-    setState(() => _procesando = false);
-    await _guardarResultado();
   }
 
   Future<void> _guardarResultado() async {
@@ -357,6 +359,7 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
   Widget build(BuildContext context) {
     if (_terminado) {
       return AlojarioPage(
+        barraInferior: false,
         pestanaActiva: 2,
         titulo: '¡MITO O VERDAD SUPERADO!',
         subtitulo: '¡Terminaste las ${preguntas.length} preguntas!',
@@ -371,9 +374,10 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
           const SizedBox(height: 15),
           MascotaGuia(mensaje: _mensajePremio),
           const SizedBox(height: 22),
-          BotonAlojario(
-            texto: 'VOLVER A JUEGOS',
-            onPressed: () => Navigator.pop(context),
+          AccionesNivel(
+            juego: JuegoNivel.mito,
+            nivel: widget.nivel,
+            crear: (n) => MitoVerdadPage(nivel: n),
           ),
         ],
       );
@@ -382,20 +386,20 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
     final actual = preguntas[indice];
     final respondida = _respuestaElegida != null;
     final correcta = respondida && _respuestaElegida == actual.$2;
-    final progreso = (indice + 1) / preguntas.length;
+    final progreso = (indice + (correcta ? 1 : 0)) / preguntas.length;
 
-    return AlojarioPage(
-      pestanaActiva: 2,
+    return partida(
+      iniciada: indice > 0 || respondida,
+      guardando: _guardando,
       titulo: '¿Mito o verdad?',
-      subtitulo: '¡Descubre los secretos del río!',
-      mostrarSaldo: true,
+      subtitulo: 'Decide si es mito o verdad y lee la explicación.',
       children: [
         MascotaGuia(
           compacta: true,
           mensaje: respondida
               ? (correcta
                     ? '¡Eso es! Sigue descubriendo.'
-                    : '¡Casi! La siguiente te saldrá mejor.')
+                    : 'Lee la explicación y vuelve a elegir.')
               : 'Lee con atención y elige lo que creas correcto.',
         ),
         const SizedBox(height: 20),
@@ -518,13 +522,17 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
-                        'Siguiente pregunta…',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.azulOscuro,
+                      if (!_guardando && _errorGuardar == null)
+                        FilledButton(
+                          onPressed: _continuar,
+                          child: Text(
+                            !correcta
+                                ? 'Intentar de nuevo'
+                                : indice == preguntas.length - 1
+                                ? 'Completar nivel'
+                                : 'Siguiente pregunta',
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 )
@@ -580,7 +588,7 @@ class _MitoVerdadPageState extends State<MitoVerdadPage> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(19),
-            onTap: _procesando || _guardando || _respuestaElegida != null
+            onTap: _guardando || _respuestaElegida != null
                 ? null
                 : () => responder(valor),
             child: Padding(

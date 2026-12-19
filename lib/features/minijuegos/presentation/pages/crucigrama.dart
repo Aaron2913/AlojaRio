@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
@@ -28,7 +29,8 @@ class _Palabra {
   final Color color;
 }
 
-class _CrucigramaPageState extends State<CrucigramaPage> {
+class _CrucigramaPageState extends State<CrucigramaPage>
+    with PartidaConAvance<CrucigramaPage> {
   late final List<_Palabra> _palabras;
   static const _niveles = <int, List<_Palabra>>{
     1: [
@@ -44,49 +46,42 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
       _Palabra('LOJA', '3. Nuestra ciudad', 0, 3, false, Color(0xFFB9EFCB)),
     ],
     2: [
-      _Palabra('RIO', '1. Cauce que da vida', 1, 0, true, Color(0xFF91DFF5)),
+      _Palabra('RIO', '1. Cauce que da vida', 0, 1, false, Color(0xFF91DFF5)),
       _Palabra(
         'ARBOLES',
         '2. Protegen las orillas',
         0,
-        2,
-        false,
+        0,
+        true,
         Color(0xFFB9EFCB),
       ),
       _Palabra(
         'CONSERVA',
         '3. Acción de cuidar',
-        3,
+        2,
         0,
         true,
         Color(0xFFFFDF8E),
       ),
-      _Palabra('AGUA', '4. Recurso esencial', 1, 4, false, Color(0xFFCDEAFE)),
+      _Palabra('AGUA', '4. Recurso esencial', 2, 7, false, Color(0xFFCDEAFE)),
     ],
     3: [
       _Palabra(
         'CUENCA',
         '1. Zona que recoge agua',
         0,
-        0,
-        true,
+        5,
+        false,
         Color(0xFF91DFF5),
       ),
-      _Palabra('RIBERA', '2. Borde del río', 2, 0, true, Color(0xFFB9EFCB)),
-      _Palabra('LOJA', '3. Ciudad de los ríos', 0, 4, false, Color(0xFFFFDF8E)),
-      _Palabra(
-        'PECES',
-        '4. Animales acuáticos',
-        1,
-        2,
-        false,
-        Color(0xFFCDEAFE),
-      ),
+      _Palabra('RIBERA', '2. Borde del río', 2, 2, false, Color(0xFFB9EFCB)),
+      _Palabra('LOJA', '3. Ciudad de los ríos', 2, 0, false, Color(0xFFFFDF8E)),
+      _Palabra('PECES', '4. Animales acuáticos', 0, 3, true, Color(0xFFCDEAFE)),
       _Palabra(
         'OXIGENO',
         '5. Lo producen las plantas',
-        4,
-        1,
+        3,
+        0,
         true,
         Color(0xFFD6C8FF),
       ),
@@ -95,7 +90,7 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
       _Palabra(
         'BIODIVERSIDAD',
         '1. Variedad de seres vivos',
-        0,
+        2,
         0,
         true,
         Color(0xFF91DFF5),
@@ -104,32 +99,32 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
         'CUENCA',
         '2. Territorio drenado por ríos',
         0,
-        5,
+        6,
         false,
         Color(0xFFB9EFCB),
       ),
       _Palabra(
         'CONTAMINA',
         '3. Introduce sustancias dañinas',
-        3,
-        0,
+        5,
+        2,
         true,
         Color(0xFFFFDF8E),
       ),
       _Palabra(
         'RECICLAJE',
         '4. Recupera materiales',
-        1,
-        8,
-        false,
+        0,
+        4,
+        true,
         Color(0xFFCDEAFE),
       ),
-      _Palabra('RIBERA', '5. Orilla protegida', 5, 2, true, Color(0xFFD6C8FF)),
+      _Palabra('RIBERA', '5. Orilla protegida', 0, 0, false, Color(0xFFD6C8FF)),
       _Palabra(
         'LOJA',
         '6. Provincia ecuatoriana',
-        2,
-        11,
+        4,
+        3,
         false,
         Color(0xFFFDD3C2),
       ),
@@ -138,64 +133,64 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
       _Palabra(
         'CONSERVACION',
         '1. Acción de proteger la naturaleza',
-        0,
-        0,
-        true,
+        1,
+        1,
+        false,
         Color(0xFF91DFF5),
       ),
       _Palabra(
         'BIODIVERSIDAD',
         '2. Vida diversa en un ecosistema',
+        10,
         0,
-        7,
-        false,
+        true,
         Color(0xFFB9EFCB),
       ),
       _Palabra(
         'CONTAMINACION',
         '3. Presencia de agentes dañinos',
-        3,
         0,
-        true,
+        9,
+        false,
         Color(0xFFFFDF8E),
       ),
       _Palabra(
         'CUENCAS',
         '4. Conjunto de ríos y quebradas',
-        1,
-        4,
-        false,
+        0,
+        5,
+        true,
         Color(0xFFCDEAFE),
       ),
       _Palabra(
-        'RIVERAS',
+        'RIBERAS',
         '5. Tierras junto al cauce',
-        6,
-        2,
-        true,
+        0,
+        3,
+        false,
         Color(0xFFD6C8FF),
       ),
       _Palabra(
         'MALACATOS',
         '6. Río emblemático de Loja',
-        2,
-        10,
-        false,
+        8,
+        4,
+        true,
         Color(0xFFFDD3C2),
       ),
       _Palabra(
         'SOSTENIBLE',
         '7. Satisfacción responsable del presente',
-        8,
-        1,
+        6,
+        3,
         true,
         Color(0xFFC5F6DE),
       ),
       _Palabra(
         'RECICLAJE',
         '8. Nuevo uso de materiales',
-        5,
-        7,
+        4,
+        3,
         true,
         Color(0xFFFFE49F),
       ),
@@ -212,6 +207,15 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
   void initState() {
     super.initState();
     _palabras = _niveles[widget.nivel.clamp(1, 5)]!;
+    iniciarAvance(JuegoNivel.crucigrama, widget.nivel, (estado) {
+      final palabras = estado['palabras'];
+      if (palabras is! List) return;
+      for (final (i, p) in _palabras.indexed) {
+        if (palabras.contains(p.texto)) _encontradas.add(i);
+      }
+      _seleccionada = _palabras.indexWhere((p) => !palabras.contains(p.texto));
+      if (_seleccionada < 0) _seleccionada = 0;
+    });
   }
 
   @override
@@ -260,16 +264,27 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
   }
 
   Future<void> _comprobar() async {
-    if (_guardando || _terminado || _encontradas.contains(_seleccionada))
+    if (_guardando || _terminado || _encontradas.contains(_seleccionada)) {
       return;
-    if (_respuesta.text.trim().toUpperCase() !=
-        _palabras[_seleccionada].texto) {
+    }
+    final texto = _respuesta.text
+        .trim()
+        .toUpperCase()
+        .replaceAll("Í", "I")
+        .replaceAll("Á", "A")
+        .replaceAll("Ó", "O")
+        .replaceAll("É", "E")
+        .replaceAll("Ú", "U");
+    if (texto != _palabras[_seleccionada].texto) {
       setState(() => _mensaje = '¡Casi! Revisa la pista e inténtalo otra vez.');
       return;
     }
     setState(() {
       _encontradas.add(_seleccionada);
       _mensaje = '¡Palabra encontrada! ✨';
+    });
+    guardarPaso({
+      'palabras': _encontradas.map((i) => _palabras[i].texto).toList(),
     });
     if (_encontradas.length == _palabras.length) {
       await _guardarRecompensa();
@@ -293,17 +308,19 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
         JuegoNivel.crucigrama,
         widget.nivel,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _terminado = true;
           _mensaje = '¡Crucigrama completo! ${resultado.mensajePremio}';
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _mensaje =
               'No se pudo guardar. Comprueba Internet y reinténtalo.',
         );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -323,8 +340,11 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AlojarioPage(
-    pestanaActiva: 2,
+  Widget build(BuildContext context) => partida(
+    iniciada: _encontradas.isNotEmpty || _respuesta.text.isNotEmpty,
+    guardando: _guardando,
+    terminada: _terminado,
+    mostrarPremio: false,
     titulo: 'Crucigrama del río',
     subtitulo: '¡Encuentra una palabra a la vez!',
     children: [
@@ -449,6 +469,7 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
         TextField(
           key: const Key('entrada_crucigrama'),
           controller: _respuesta,
+          onChanged: (_) => setState(() {}),
           enabled: !_guardando && !_encontradas.contains(_seleccionada),
           textCapitalization: TextCapitalization.characters,
           maxLength: _palabras[_seleccionada].texto.length,
@@ -468,9 +489,10 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
               : _comprobar,
         ),
       ] else
-        BotonAlojario(
-          texto: '¡MISIÓN CUMPLIDA! VOLVER',
-          onPressed: () => Navigator.pop(context),
+        AccionesNivel(
+          juego: JuegoNivel.crucigrama,
+          nivel: widget.nivel,
+          crear: (n) => CrucigramaPage(nivel: n),
         ),
     ],
   );
@@ -510,12 +532,15 @@ class _CrucigramaPageState extends State<CrucigramaPage> {
               width: elegida ? 2.5 : 1,
             ),
           ),
-          child: Text(
-            letra,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: AppColors.texto,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              letra,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: AppColors.texto,
+              ),
             ),
           ),
         ),

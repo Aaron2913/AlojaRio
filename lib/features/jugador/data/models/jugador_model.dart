@@ -23,8 +23,9 @@ class JugadorModel {
   );
 
   Jugador toEntity() {
-    List<String> lista(String key) =>
-        (datos[key] as List<dynamic>? ?? const []).map((e) => '$e').toList();
+    List<String> lista(String key) => List<String>.unmodifiable(
+      (datos[key] as List? ?? const []).cast<String>(),
+    );
     int numero(String key, [int defecto = 0]) =>
         (datos[key] as num?)?.toInt() ?? defecto;
     return Jugador(

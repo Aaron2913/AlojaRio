@@ -438,8 +438,9 @@ class _ViajeAlPasadoPageState extends State<ViajeAlPasadoPage> {
               AppDependencies.jugadorController
                   .completarReto('viaje_pasado')
                   .catchError((Object error) {
-                    if (context.mounted)
+                    if (context.mounted) {
                       avisoAlojario(context, 'No se guardó el avance.');
+                    }
                     return false;
                   });
               avisoAlojario(context, '¡Has conocido tres momentos del río!');

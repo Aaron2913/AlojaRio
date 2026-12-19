@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:alojario/features/jugador/domain/entities/resultado_actividad.dart';
 import 'package:flutter/material.dart';
@@ -59,7 +60,10 @@ class TriviaNivelPage extends StatefulWidget {
   State<TriviaNivelPage> createState() => _TriviaNivelPageState();
 }
 
-class _TriviaNivelPageState extends State<TriviaNivelPage> {
+class _TriviaNivelPageState extends State<TriviaNivelPage>
+    with PartidaConAvance<TriviaNivelPage> {
+  final _respuestas = <int>[];
+  bool _error = false;
   int indice = 0;
   int puntos = 0;
   int? elegida;
@@ -72,6 +76,20 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
   void initState() {
     super.initState();
     preguntas = NivelesLocalDataSource.niveles[widget.nivel - 1];
+    iniciarAvance(JuegoNivel.trivia, widget.nivel, (estado) {
+      final lista = estado['respuestas'];
+      if (lista is! List || lista.length > preguntas.length) return;
+      for (final (n, i) in lista.indexed) {
+        if (i is! int || i < 0 || i >= preguntas[n].opciones.length) break;
+        _respuestas.add(i);
+        if (i == preguntas[n].correcta) puntos++;
+        if (n == preguntas.length - 1) {
+          elegida = i;
+        } else {
+          indice++;
+        }
+      }
+    });
   }
 
   void responder(int i) {
@@ -84,6 +102,10 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
 
   Future<void> siguiente() async {
     if (guardando || terminado || elegida == null) return;
+    if (_respuestas.length == indice) {
+      _respuestas.add(elegida!);
+      guardarPaso({'respuestas': _respuestas});
+    }
     if (indice == preguntas.length - 1) {
       if (puntos >= 2) {
         setState(() => guardando = true);
@@ -99,7 +121,10 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
               context,
               'No se pudo guardar la recompensa. Revisa tu conexión.',
             );
-            setState(() => guardando = false);
+            setState(() {
+              guardando = false;
+              _error = true;
+            });
           }
           return;
         }
@@ -134,7 +159,7 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (terminado)
+    if (terminado) {
       return LeccionSuperadaPage(
         resultado: resultado,
         nivel: widget.nivel,
@@ -143,6 +168,8 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
         onSalir: puntos >= 2
             ? () => Navigator.pop(context)
             : () => setState(() {
+                _respuestas.clear();
+                guardarPaso({'respuestas': <int>[]});
                 indice = 0;
                 puntos = 0;
                 elegida = null;
@@ -150,13 +177,16 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
                 verPista = false;
               }),
       );
+    }
     final p = preguntas[indice];
     final respondida = elegida != null;
     final correcta = respondida && elegida == p.correcta;
-    return AlojarioPage(
-      titulo: 'Trivia del agua · Nivel ${widget.nivel}',
-      pestanaActiva: 2,
-      subtitulo: '¡Aprende una pregunta a la vez!',
+    return partida(
+      iniciada: indice > 0 || respondida,
+      guardando: guardando,
+      titulo: 'Trivia del agua',
+      subtitulo:
+          'Elige una respuesta por pregunta. Necesitas dos aciertos para avanzar.',
       children: [
         MascotaGuia(
           compacta: true,
@@ -190,7 +220,7 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
         ),
         const SizedBox(height: 9),
         TweenAnimationBuilder<double>(
-          tween: Tween(end: (indice + 1) / preguntas.length),
+          tween: Tween(end: (indice + (respondida ? 1 : 0)) / preguntas.length),
           duration: const Duration(milliseconds: 400),
           builder: (context, valor, child) => LinearProgressIndicator(
             value: valor,
@@ -258,6 +288,7 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(21),
+                key: Key('opcion_$i'),
                 onTap: respondida ? null : () => responder(i),
                 child: Padding(
                   padding: const EdgeInsets.all(15),
@@ -318,6 +349,8 @@ class _TriviaNivelPageState extends State<TriviaNivelPage> {
           BotonAlojario(
             texto: guardando
                 ? 'GUARDANDO…'
+                : _error
+                ? 'REINTENTAR GUARDADO'
                 : indice == preguntas.length - 1
                 ? 'VER MI RESULTADO'
                 : 'SIGUIENTE PREGUNTA',
@@ -345,6 +378,7 @@ class LeccionSuperadaPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AlojarioPage(
     pestanaActiva: 2,
+    barraInferior: false,
     titulo: puntos >= 2 ? '¡LECCIÓN SUPERADA!' : '¡SIGUE APRENDIENDO!',
     subtitulo: '¡GUARDIÁN DEL AGUA! · Nivel $nivel',
     children: [
@@ -360,7 +394,7 @@ class LeccionSuperadaPage extends StatelessWidget {
       AlojarioCard(
         child: Row(
           children: [
-            _dato('$puntos', 'ESTRELLAS'),
+            _dato('$puntos', 'CORRECTAS'),
             _dato('${(puntos * 100 / total).round()}%', 'ACIERTOS'),
             _dato('+${resultado?.premio ?? 0}', 'GOTITAS'),
           ],
@@ -374,10 +408,19 @@ class LeccionSuperadaPage extends StatelessWidget {
         style: TextStyle(color: AppColors.azulOscuro),
       ),
       const SizedBox(height: 19),
-      BotonAlojario(
-        texto: puntos >= 2 ? '¡OTRA MISIÓN!' : 'VOLVER A INTENTAR',
-        onPressed: onSalir,
-      ),
+      if (resultado != null)
+        AccionesNivel(
+          juego: JuegoNivel.trivia,
+          nivel: nivel,
+          crear: (n) => TriviaNivelPage(nivel: n),
+        )
+      else ...[
+        BotonAlojario(texto: 'VOLVER A INTENTAR', onPressed: onSalir),
+        TextButton(
+          onPressed: () => Navigator.maybePop(context),
+          child: const Text('Volver'),
+        ),
+      ],
     ],
   );
   Widget _dato(String valor, String titulo) => Expanded(

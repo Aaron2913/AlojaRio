@@ -1,26 +1,17 @@
+import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
+import '../entities/resultado_actividad.dart';
 import '../repositories/jugador_repository.dart';
 
 class RegistrarResultado {
   const RegistrarResultado(this.repository);
   final JugadorRepository repository;
 
-  void trivia(int puntaje) {
+  Future<ResultadoActividad> trivia(int puntaje) async {
     if (puntaje < 0 || puntaje > 5) throw ArgumentError('Puntaje inválido.');
-    final jugador = repository.obtener();
-    if (jugador == null) return;
-    repository.guardar(
-      jugador.copyWith(
-        ultimoPuntaje: puntaje,
-        mejorPuntaje: puntaje > jugador.mejorPuntaje
-            ? puntaje
-            : jugador.mejorPuntaje,
-      ),
+    return repository.completarActividad(
+      ProgressionNiveles.triviaClasica,
+      puntaje: puntaje,
+      premioLocal: ProgressionNiveles.premioTriviaClasica,
     );
-  }
-
-  void mision() {
-    final jugador = repository.obtener();
-    if (jugador == null) return;
-    repository.guardar(jugador.copyWith(misionCompletada: true));
   }
 }
