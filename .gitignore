@@ -49,5 +49,5 @@ app.*.map.json
 
 # Parámetros de conexión locales (usar supabase_config.example.json como plantilla)
 /supabase_config.json
-
+/supabase_config.example.json
 **/.gradle/
