@@ -1,3 +1,4 @@
+import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/features/explorar/presentation/widgets/dos_rios_animados.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -6,9 +7,12 @@ import 'cabecera_aventura.dart';
 /// Pestaña Mapa: una actividad principal y opciones secundarias plegables.
 /// Reemplaza seis botones amontonados por tarjetas fáciles de tocar.
 class TabMapa extends StatefulWidget {
+  final JugadorController control;
   const TabMapa({
+    required this.control,
     super.key,
     required this.abrirMapa,
+    required this.abrirBuscador,
     required this.abrirExplorar,
     required this.abrirZonas,
     required this.abrirMisiones,
@@ -18,7 +22,7 @@ class TabMapa extends StatefulWidget {
     required this.abrirCentro,
     required this.abrirNorte,
   });
-  final VoidCallback abrirMapa;
+  final VoidCallback abrirMapa, abrirBuscador;
   final VoidCallback abrirExplorar;
   final VoidCallback abrirZonas;
   final VoidCallback abrirMisiones;
@@ -32,13 +36,42 @@ class TabMapa extends StatefulWidget {
 
 class _TabMapaState extends State<TabMapa> {
   bool mostrarMasAventuras = false;
+  static const _clave = 'mapa_mas_aventuras';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    mostrarMasAventuras =
+        PageStorage.maybeOf(context)?.readState(context, identifier: _clave) ==
+        true;
+  }
+
+  void _alternarAventuras() {
+    setState(() => mostrarMasAventuras = !mostrarMasAventuras);
+    PageStorage.maybeOf(
+      context,
+    )?.writeState(context, mostrarMasAventuras, identifier: _clave);
+  }
 
   @override
   Widget build(BuildContext context) {
+    String sectores(int zona) {
+      final cantidad = widget.control.catalogo.barrios
+          .where((b) => b.zonaId == zona)
+          .length;
+      return switch (cantidad) {
+        0 => 'SIN BARRIOS PUBLICADOS',
+        1 => '1 SECTOR',
+        _ => '$cantidad SECTORES',
+      };
+    }
+
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 26),
       children: [
-        const CabeceraAventura(
+        CabeceraAventura(
+          control: widget.control,
           titulo: 'Mapa mágico',
           subtitulo: '¡Sigue el encuentro del Malacatos y el Zamora!',
         ),
@@ -47,6 +80,17 @@ class _TabMapaState extends State<TabMapa> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              OutlinedButton.icon(
+                key: const Key('abrir_buscador'),
+                onPressed: widget.abrirBuscador,
+                style: OutlinedButton.styleFrom(backgroundColor: Colors.white),
+                icon: const Icon(Icons.search),
+                label: const Text(
+                  'Buscar barrios y juegos',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 12),
               Material(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(28),
@@ -67,7 +111,7 @@ class _TabMapaState extends State<TabMapa> {
                           borderRadius: BorderRadius.circular(30),
                           color: const Color(0xFFE2FBF2),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
@@ -76,12 +120,15 @@ class _TabMapaState extends State<TabMapa> {
                               color: AppColors.azulOscuro,
                             ),
                             SizedBox(width: 7),
-                            Text(
-                              '13 BARRIOS · 2 RÍOS',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.azulOscuro,
+                            Flexible(
+                              child: Text(
+                                widget.control.catalogo.resumenMapa,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.azulOscuro,
+                                ),
                               ),
                             ),
                           ],
@@ -113,16 +160,17 @@ class _TabMapaState extends State<TabMapa> {
               ),
               const SizedBox(height: 15),
               SizedBox(
-                height: 54,
+                width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: widget.abrirMapa,
                   icon: const Icon(Icons.touch_app_outlined),
                   label: const Text(
                     '¡ACERCARME A LOS BARRIOS!',
+                    textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.w900),
                   ),
                   style: ElevatedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.texto,
                     backgroundColor: AppColors.azulRio,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -142,7 +190,7 @@ class _TabMapaState extends State<TabMapa> {
               ),
               const SizedBox(height: 10),
               _aventura(
-                '🌿 ZONA SUR · 4 SECTORES',
+                '🌿 ZONA SUR · ${sectores(1)}',
                 '¡Ayuda a limpiar el río!',
                 const Color(0xFFCBF4E6),
                 widget.abrirSur,
@@ -150,7 +198,7 @@ class _TabMapaState extends State<TabMapa> {
               ),
               const SizedBox(height: 9),
               _aventura(
-                '🏙️ ZONA CENTRO · 3 SECTORES',
+                '🏙️ ZONA CENTRO · ${sectores(2)}',
                 'Descubre las historias de Loja',
                 const Color(0xFFFFE49B),
                 widget.abrirCentro,
@@ -158,7 +206,7 @@ class _TabMapaState extends State<TabMapa> {
               ),
               const SizedBox(height: 9),
               _aventura(
-                '🦋 ZONA NORTE · 6 SECTORES',
+                '🦋 ZONA NORTE · ${sectores(3)}',
                 'Conoce los secretos del agua',
                 const Color(0xFFE4D7FF),
                 widget.abrirNorte,
@@ -187,9 +235,7 @@ class _TabMapaState extends State<TabMapa> {
                         : Icons.keyboard_arrow_down,
                     color: AppColors.azulOscuro,
                   ),
-                  onTap: () => setState(
-                    () => mostrarMasAventuras = !mostrarMasAventuras,
-                  ),
+                  onTap: _alternarAventuras,
                 ),
               ),
               if (mostrarMasAventuras) ...[

@@ -1,3 +1,5 @@
+import 'usecases/reglas_desbloqueo_nivel.dart';
+
 /// Identificadores que se guardan en el perfil y en player_activities.
 enum JuegoNivel {
   limpieza('limpia_rio'),
@@ -33,6 +35,15 @@ enum JuegoNivel {
 
   int siguiente(Iterable<String> completadas) =>
       ProgressionNiveles.siguienteNivel(completadas, prefijo);
+
+  bool disponible(int nivel, Iterable<String> completadas) {
+    ProgressionNiveles.validar(nivel);
+    return const ReglasDesbloqueoNivel().estaDesbloqueado(
+      nivel: nivel,
+      prefijoActividad: prefijo,
+      estaCompletada: completadas.contains,
+    );
+  }
 }
 
 abstract final class ProgressionNiveles {

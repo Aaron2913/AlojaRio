@@ -19,7 +19,18 @@ class _DosRiosAnimadosState extends State<DosRiosAnimados>
     _agua = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3600),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _agua.stop();
+      _agua.value = 0;
+    } else if (!_agua.isAnimating) {
+      _agua.repeat();
+    }
   }
 
   @override

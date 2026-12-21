@@ -1,4 +1,7 @@
+import 'package:alojario/core/navigation/navegacion.dart';
+import 'sector_tebaida.dart';
 import 'package:flutter/material.dart';
+import 'package:alojario/core/widgets/estado_contenido.dart';
 import 'package:alojario/features/retos/domain/reto_sector.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -17,7 +20,7 @@ class ExploraRioPage extends StatelessWidget {
     subtitulo: 'Tres formas de ser un guardián del agua',
     children: [
       AlojarioCard(
-        color: AppColors.azulRio,
+        color: AppColors.azulOscuro,
         child: Column(
           children: [
             const Icon(Icons.water, size: 74, color: Colors.white),
@@ -115,102 +118,6 @@ class ExploraZonasPage extends StatelessWidget {
   );
 }
 
-/// Frame 08: sectores y sus cuatro retos.
-class SectorTebaidaPage extends StatelessWidget {
-  const SectorTebaidaPage({super.key});
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: AppDependencies.jugadorController,
-    builder: (context, _) => _contenido(context),
-  );
-
-  Widget _contenido(BuildContext context) {
-    final control = AppDependencies.jugadorController;
-    final completos = RetoSector.requisitos
-        .where((reto) => control.completo(reto.id))
-        .length;
-    return AlojarioPage(
-      titulo: 'Parque La Tebaida',
-      barraInferior: true,
-      subtitulo: '¡Este sector necesita tu ayuda!',
-      colorFondo: AppColors.crema,
-      children: [
-        AlojarioCard(
-          child: Column(
-            children: [
-              Image.asset(
-                'assets/imagenes/mapa_rio.png',
-                height: 173,
-                fit: BoxFit.contain,
-              ),
-              const Text(
-                'ZONA SUR · LOJA',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.azulOscuro,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          'TU RETO · $completos DE 4',
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w900,
-            color: AppColors.texto,
-          ),
-        ),
-        const SizedBox(height: 10),
-        LinearProgressIndicator(
-          value: completos / 4,
-          minHeight: 11,
-          backgroundColor: Colors.white,
-          color: AppColors.naturaleza,
-        ),
-        const SizedBox(height: 20),
-        TarjetaAccion(
-          titulo: '1 · Conoce el lugar',
-          descripcion:
-              '¡Toca y descubre! ${control.completo('reto_descubre') ? '✓' : ''}',
-          icono: Icons.explore_outlined,
-          onTap: () => abrirPagina(context, const DescubreElementosPage()),
-        ),
-        TarjetaAccion(
-          titulo: '2 · Encuentra la basura',
-          descripcion:
-              '¡Protege nuestro río! ${control.completo('reto_recoge') ? '✓' : ''}',
-          icono: Icons.recycling,
-          onTap: () => abrirPagina(context, const RecogeYLimpiaPage()),
-        ),
-        TarjetaAccion(
-          titulo: '3 · Busca animalitos',
-          descripcion:
-              '¡Explora el parque! ${control.completo('reto_album') ? '✓' : ''}',
-          icono: Icons.pets,
-          onTap: () => abrirPagina(context, const AlbumNaturalezaPage()),
-        ),
-        TarjetaAccion(
-          titulo: '4 · Cómo ayudar',
-          descripcion:
-              'Toma buenas decisiones ${control.completo('reto_ayuda') ? '✓' : ''}',
-          icono: Icons.eco,
-          onTap: () => abrirPagina(context, const ComoAyudarPage()),
-        ),
-        if (completos == 4) ...[
-          const SizedBox(height: 10),
-          BotonAlojario(
-            texto: '¡MISIÓN CUMPLIDA!',
-            onPressed: () => abrirPagina(context, const MisionCumplidaPage()),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 /// Frame 18: mapa de misiones progresivo (distinto del Mapa Mágico).
 class MapaMisionesPage extends StatelessWidget {
   const MapaMisionesPage({super.key});
@@ -252,7 +159,7 @@ class MapaMisionesPage extends StatelessWidget {
           titulo: 'ZONA SUR · TEBAIDA',
           descripcion: 'Completa los retos del parque',
           icono: Icons.park_outlined,
-          onTap: () => abrirPagina(context, const HistoriaZonaPage(zonaId: 1)),
+          onTap: () => abrirPagina(context, const SectorTebaidaPage()),
         ),
         TarjetaAccion(
           titulo: 'MAPA MÁGICO',
@@ -261,23 +168,19 @@ class MapaMisionesPage extends StatelessWidget {
           onTap: () => abrirPagina<void>(context, const MapaMagico()),
         ),
         const SizedBox(height: 15),
-        const AlojarioCard(
+        TarjetaAccion(
+          titulo: 'EXPLORAR LA ZONA CENTRO',
+          descripcion: 'Conoce los barrios del centro de Loja',
+          icono: Icons.location_city_outlined,
           color: AppColors.crema,
-          child: Text(
-            '★ SIGUIENTE: EXPLORAR LA ZONA CENTRO',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              color: AppColors.texto,
-            ),
-          ),
+          onTap: () => abrirPagina(context, const HistoriaZonaPage(zonaId: 2)),
         ),
       ],
     );
   }
 }
 
-/// Frame 26: misión del sector con tres desafíos de +30.
+/// Acceso directo a los retos del sector.
 class RetoDelSectorPage extends StatelessWidget {
   const RetoDelSectorPage({super.key});
   @override
@@ -288,15 +191,16 @@ class RetoDelSectorPage extends StatelessWidget {
 
   Widget _contenido(BuildContext context) {
     final c = AppDependencies.jugadorController;
-    String premio(RetoSector reto) =>
-        c.completo(reto.id) ? 'Completado ✓' : '+${reto.premio} 💧';
+    String premio(RetoSector reto) => c.completo(reto.id)
+        ? 'Completado ✓'
+        : '+${c.catalogo.premio(reto.id)} 💧';
     return AlojarioPage(
       titulo: 'Reto del sector',
       barraInferior: true,
       subtitulo: 'Parque La Tebaida',
       children: [
         AlojarioCard(
-          color: AppColors.azulRio,
+          color: AppColors.azulOscuro,
           child: Column(
             children: [
               const Icon(Icons.shield_outlined, color: Colors.white, size: 65),
@@ -308,9 +212,9 @@ class RetoDelSectorPage extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              const Text(
-                '¡Completa 3 misiones!',
-                style: TextStyle(
+              Text(
+                '¡Completa los ${RetoSector.requisitos.length} retos!',
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                 ),
@@ -337,6 +241,19 @@ class RetoDelSectorPage extends StatelessWidget {
           icono: Icons.recycling,
           onTap: () => abrirPagina(context, const RecogeYLimpiaPage()),
         ),
+        TarjetaAccion(
+          titulo: '¿Cómo puedes ayudar?',
+          descripcion: c.completo(RetoSector.ayuda.id)
+              ? 'Completado ✓'
+              : 'Elige una acción para cuidar el río',
+          icono: Icons.eco_outlined,
+          onTap: () => abrirPagina(context, const ComoAyudarPage()),
+        ),
+        if (c.sectorCompleto)
+          BotonAlojario(
+            texto: '¡VER MI MISIÓN!',
+            onPressed: () => abrirPagina(context, const MisionCumplidaPage()),
+          ),
         const SizedBox(height: 10),
         const Text(
           '★ COMPLETA Y SUBE DE NIVEL',
@@ -351,7 +268,7 @@ class RetoDelSectorPage extends StatelessWidget {
   }
 }
 
-/// Frame 27: recorrido temporal educativo offline (no es un mapa histórico real).
+/// Frame 27: recorrido temporal educativo (no es un mapa histórico real).
 class ViajeAlPasadoPage extends StatefulWidget {
   const ViajeAlPasadoPage({super.key});
   @override
@@ -359,34 +276,53 @@ class ViajeAlPasadoPage extends StatefulWidget {
 }
 
 class _ViajeAlPasadoPageState extends State<ViajeAlPasadoPage> {
-  int indice = 0;
-  static const episodios = [
-    (
-      'ANTES',
-      'El río en sus orígenes',
-      'Los ríos han sido importantes para la vida y los ecosistemas de nuestra región.',
-    ),
-    (
-      'HISTORIA',
-      'Los puentes de Loja',
-      'Los puentes conectan distintos sectores de la ciudad y permiten cruzar los cauces.',
-    ),
-    (
-      'HOY',
-      'Cuidamos el Malacatos',
-      'Podemos proteger el río evitando arrojar residuos y respetando la vegetación.',
-    ),
-  ];
+  int indice = AppDependencies.jugadorController
+      .pasosMapa('viaje_pasado')
+      .length;
+  final episodios = AppDependencies.catalogo.episodios;
+  bool _guardando = false;
+  bool _confirmado = false;
+
+  Future<void> _avanzar() async {
+    if (_guardando) return;
+    if (_confirmado) {
+      Navigator.maybePop(context);
+      return;
+    }
+    setState(() => _guardando = true);
+    try {
+      final c = AppDependencies.jugadorController;
+      if (indice < episodios.length - 1) {
+        await c.guardarPasoMapa('viaje_pasado', indice);
+        if (!mounted) return;
+        indice = c.completo('viaje_pasado')
+            ? indice + 1
+            : c.pasosMapa('viaje_pasado').length;
+        return;
+      }
+      await c.completarReto('viaje_pasado');
+      if (!mounted) return;
+      _confirmado = true;
+    } catch (_) {
+      if (mounted) {
+        avisoAlojario(context, 'No se guardó el avance. Vuelve a intentarlo.');
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = episodios[indice];
     return AlojarioPage(
       titulo: 'Viaje al pasado',
+      guardando: _guardando,
       barraInferior: true,
       subtitulo: '¡Conoce la historia del Malacatos!',
       children: [
         AlojarioCard(
-          color: AppColors.azulRio,
+          color: AppColors.azulOscuro,
           child: Column(
             children: [
               const Icon(Icons.travel_explore, color: Colors.white, size: 85),
@@ -425,29 +361,26 @@ class _ViajeAlPasadoPageState extends State<ViajeAlPasadoPage> {
                   fontSize: 16,
                 ),
               ),
+              if (_confirmado) ...[
+                const SizedBox(height: 12),
+                const EstadoContenido(
+                  EstadoVista.exito,
+                  '¡Recorrido guardado!',
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 20),
         BotonAlojario(
-          texto: indice == episodios.length - 1
+          texto: _guardando
+              ? 'GUARDANDO…'
+              : _confirmado
+              ? 'VOLVER'
+              : indice == episodios.length - 1
               ? '¡APRENDE VIAJANDO!'
               : 'SIGUIENTE ÉPOCA',
-          onPressed: () {
-            if (indice == episodios.length - 1) {
-              AppDependencies.jugadorController
-                  .completarReto('viaje_pasado')
-                  .catchError((Object error) {
-                    if (context.mounted) {
-                      avisoAlojario(context, 'No se guardó el avance.');
-                    }
-                    return false;
-                  });
-              avisoAlojario(context, '¡Has conocido tres momentos del río!');
-            } else {
-              setState(() => indice++);
-            }
-          },
+          onPressed: _guardando ? null : _avanzar,
         ),
       ],
     );

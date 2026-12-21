@@ -1,141 +1,154 @@
+import 'package:alojario/features/jugador/domain/entities/liga.dart';
+import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:alojario/core/widgets/estado_contenido.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/widgets/figma_page.dart';
 
-/// Frame 30. Podio de Figma marcado como DEMOSTRACIÓN, sin simular usuarios reales.
-class LigaCristalinoPage extends StatelessWidget {
-  const LigaCristalinoPage({super.key});
+class LigaCristalinoPage extends StatefulWidget {
+  const LigaCristalinoPage({super.key, this.control});
+  final JugadorController? control;
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: AppDependencies.jugadorController,
-    builder: (context, _) {
-      final j = AppDependencies.jugadorController.jugador;
-      final puntos = j?.puntosLiga ?? 0;
-      const ejemplos = [120, 100, 80];
-      final puesto = 1 + ejemplos.where((n) => n > puntos).length;
+  State<LigaCristalinoPage> createState() => _LigaCristalinoPageState();
+}
+
+class _LigaCristalinoPageState extends State<LigaCristalinoPage> {
+  late final _control = widget.control ?? AppDependencies.jugadorController;
+  late Future<Liga>? _consulta = _control.conectadoANube
+      ? _control.consultarLiga()
+      : null;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Liga>(
+    future: _consulta,
+    builder: (context, snapshot) {
+      final solicitud = _consulta;
+      final liga = snapshot.data;
       return AlojarioPage(
         titulo: 'Liga Río Cristalino',
         barraInferior: true,
         pestanaActiva: 3,
         subtitulo: '¡Compite cuidando el agua!',
         children: [
-          AlojarioCard(
-            child: Column(
-              children: [
-                const Text(
-                  'LOS MEJORES GUARDIANES',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.azulOscuro,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _puesto('#2', 'Lucía', 100, 117, const Color(0xFFBCEFFD)),
-                    const SizedBox(width: 5),
-                    _puesto('#1', 'Sofía', 120, 158, AppColors.recompensa),
-                    const SizedBox(width: 5),
-                    _puesto('#3', 'Valentina', 80, 92, AppColors.juegos),
-                  ],
-                ),
-                const SizedBox(height: 9),
-                const Text(
-                  'Podio ilustrativo de Figma; no representa jugadores conectados.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.azulOscuro, fontSize: 11),
-                ),
-              ],
+          if (!_control.conectadoANube) ...[
+            _misPuntos(_control.puntosLiga, null),
+            const SizedBox(height: 16),
+            const Text(
+              'La clasificación requiere una conexión a Supabase. En la demostración solo ves tus puntos locales.',
+              textAlign: TextAlign.center,
             ),
-          ),
-          const SizedBox(height: 19),
-          AlojarioCard(
-            color: AppColors.azulOscuro,
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.recompensa,
-                  radius: 27,
-                  child: Text(
-                    '#$puesto',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.texto,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '¡TU PUESTO!',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
+          ] else if (snapshot.connectionState != ConnectionState.done)
+            const EstadoContenido(EstadoVista.carga, 'Consultando la liga…')
+          else ...[
+            if (snapshot.hasError || liga == null)
+              EstadoContenido.fallo(
+                snapshot.error,
+                'No se pudo consultar la liga.',
+              )
+            else ...[
+              _misPuntos(liga.puntos, liga.puesto),
+              const SizedBox(height: 18),
+              AlojarioCard(
+                child: Column(
+                  children: [
+                    const Text(
+                      'MEJORES PUNTAJES',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.azulOscuro,
                       ),
-                      Text(
-                        '${j?.nombre ?? 'Guardián'} · $puntos puntos',
-                        style: const TextStyle(color: Colors.white),
+                    ),
+                    const SizedBox(height: 16),
+                    if (liga.podio.isEmpty)
+                      const EstadoContenido(
+                        EstadoVista.vacio,
+                        'Aún no hay puntajes en la liga. ¡Completa una misión para participar!',
+                      )
+                    else ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (liga.podio.length > 1)
+                            _puesto(liga, 2, 110, AppColors.fondo),
+                          _puesto(liga, 1, 146, AppColors.recompensa),
+                          if (liga.podio.length > 2)
+                            _puesto(liga, 3, 88, AppColors.juegos),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Los empates comparten puesto. Solo mostramos puntos para cuidar la privacidad de todos.',
+                        textAlign: TextAlign.center,
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () {
+                if (_consulta != solicitud) return;
+                final consulta = _control.consultarLiga();
+                setState(() {
+                  _consulta = consulta;
+                });
+              },
+              icon: const Icon(Icons.refresh),
+              label: Text(snapshot.hasError ? 'Reintentar' : 'Actualizar liga'),
             ),
-          ),
-          const SizedBox(height: 18),
-          const AlojarioCard(
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.naturaleza,
-                  child: Icon(Icons.favorite, color: AppColors.texto),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '¡Completa misiones y sube al podio!',
-                    style: TextStyle(
-                      color: AppColors.texto,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ],
       );
     },
   );
 
-  Widget _puesto(
-    String puesto,
-    String nombre,
-    int puntos,
-    double alto,
-    Color color,
-  ) => Expanded(
+  Widget _misPuntos(int puntos, int? puesto) => AlojarioCard(
+    color: AppColors.azulOscuro,
     child: Column(
       children: [
-        CircleAvatar(
-          radius: 25,
-          backgroundColor: AppColors.fondo,
-          child: const Icon(Icons.star_outline, color: AppColors.azulOscuro),
+        Text(
+          puesto == null ? 'TUS PUNTOS' : 'TU PUESTO · #$puesto',
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
         ),
-        const SizedBox(height: 7),
+        Text(
+          '$puntos puntos',
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            color: AppColors.recompensa,
+          ),
+        ),
+        if (_control.conectadoANube && puesto == null)
+          const Text(
+            'Gana tus primeros puntos para entrar en la liga.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white),
+          ),
+      ],
+    ),
+  );
+
+  Widget _puesto(Liga liga, int puesto, double alto, Color color) => Expanded(
+    child: Column(
+      children: [
+        if (puesto == liga.puesto) const Chip(label: Text('Tú')),
+        const Icon(
+          Icons.emoji_events_outlined,
+          color: AppColors.azulOscuro,
+          size: 36,
+        ),
+        const SizedBox(height: 6),
         Container(
-          height: alto,
-          alignment: Alignment.center,
+          constraints: BoxConstraints(minHeight: alto),
+          padding: const EdgeInsets.all(6),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(14),
@@ -144,24 +157,22 @@ class LigaCristalinoPage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                puesto,
+                '#$puesto',
                 style: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: AppColors.texto,
                 ),
               ),
-              Text(
-                nombre,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.texto,
+              FittedBox(
+                child: Text(
+                  '${liga.podio[puesto - 1]} ★',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.texto,
+                  ),
                 ),
-              ),
-              Text(
-                '$puntos ★',
-                style: const TextStyle(fontSize: 11, color: AppColors.texto),
               ),
             ],
           ),

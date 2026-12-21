@@ -41,6 +41,20 @@ class JugadorMemoryDataSource {
   Map<String, dynamic> get _partidas =>
       _actual?.datos['partidas'] as Map<String, dynamic>? ?? const {};
 
+  Map<String, String> marcasPartidas() => {
+    for (final e in _partidas.entries)
+      if (e.value is Map && e.value['completado'] != true)
+        e.key: jsonEncode(e.value),
+  };
+
+  Future<void> descartarPartida(String id) => guardar(
+    JugadorModel(
+      datos: {
+        'partidas': {..._partidas}..remove(id),
+      },
+    ),
+  );
+
   Map<String, dynamic>? leerPartida(String juego) {
     final partida = _partidas[juego];
     if (partida == null) return null;

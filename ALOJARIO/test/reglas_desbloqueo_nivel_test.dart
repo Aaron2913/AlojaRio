@@ -1,8 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:alojario/features/minijuegos/domain/usecases/reglas_desbloqueo_nivel.dart';
 
 void main() {
   const reglas = ReglasDesbloqueoNivel();
+
+  test(
+    'Una partida histórica permite repetir sin saltar los niveles anteriores',
+    () {
+      for (final juego in JuegoNivel.values) {
+        final historial = {juego.actividad(2)};
+        expect(juego.disponible(1, historial), isTrue);
+        expect(juego.disponible(2, historial), isTrue);
+        expect(juego.disponible(3, historial), isFalse);
+        historial.add(juego.actividad(1));
+        expect(juego.disponible(3, historial), isTrue);
+        expect(() => juego.disponible(6, historial), throwsRangeError);
+      }
+    },
+  );
 
   test('el primer nivel siempre está disponible', () {
     expect(

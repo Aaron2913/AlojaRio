@@ -1,9 +1,12 @@
+import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'cabecera_aventura.dart';
 
 class TabInicio extends StatelessWidget {
+  final JugadorController control;
   const TabInicio({
+    required this.control,
     super.key,
     required this.nombre,
     required this.personaje,
@@ -23,8 +26,10 @@ class TabInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
         CabeceraAventura(
+          control: control,
           titulo: '¡Hola, guardián!',
           subtitulo: '¡Hola, $nombre! ¿Listo para tu misión de hoy?',
           personaje: personaje,
@@ -259,7 +264,7 @@ class _MisionDestacada extends StatelessWidget {
   final VoidCallback onRioHoy;
   @override
   Widget build(BuildContext context) => Container(
-    height: 254,
+    constraints: const BoxConstraints(minHeight: 254),
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: AppColors.azulRio,
@@ -279,84 +284,92 @@ class _MisionDestacada extends StatelessWidget {
           height: 132,
           child: CustomPaint(painter: _RioPintado()),
         ),
-        const Positioned(
-          top: 23,
-          left: 22,
-          child: Text(
-            'MISIÓN DEL DÍA',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-        const Positioned(
-          top: 55,
-          left: 22,
-          child: Text(
-            '¡Salvemos\nel río!',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 33,
-              height: 1.05,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-        Positioned(
-          left: 18,
-          bottom: 21,
-          child: FilledButton.icon(
-            onPressed: onJugar,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.recompensa,
-              foregroundColor: AppColors.texto,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
-            ),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text(
-              '¡JUGAR!',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 15,
-          right: 12,
-          child: Material(
-            color: AppColors.crema,
-            borderRadius: BorderRadius.circular(17),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(17),
-              onTap: onRioHoy,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '☀ LOJA HOY',
+                    const Text(
+                      'MISIÓN DEL RÍO',
                       style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.azulOscuro,
-                        fontWeight: FontWeight.w800,
+                        color: AppColors.texto,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    Text(
-                      'Ver río',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.texto,
+                    Material(
+                      color: AppColors.crema,
+                      borderRadius: BorderRadius.circular(17),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(17),
+                        onTap: onRioHoy,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'LOJA',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: AppColors.azulOscuro,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Ver río',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.texto,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(height: 10),
+              const Text(
+                '¡Salvemos\nel río!',
+                style: TextStyle(
+                  color: AppColors.texto,
+                  fontSize: 33,
+                  height: 1.05,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 30),
+              FilledButton.icon(
+                onPressed: onJugar,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.recompensa,
+                  foregroundColor: AppColors.texto,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text(
+                  '¡JUGAR!',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
           ),
         ),
       ],

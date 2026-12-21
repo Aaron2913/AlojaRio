@@ -1,3 +1,5 @@
+import '../state/trivia_controller.dart';
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:alojario/features/jugador/domain/entities/resultado_actividad.dart';
@@ -6,19 +8,15 @@ import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/widgets/figma_page.dart';
 import 'package:alojario/core/widgets/mascota_guia.dart';
-import 'package:alojario/features/trivia/data/datasources/niveles_local_datasource.dart';
+import 'package:alojario/features/trivia/domain/entities/pregunta.dart';
+import 'package:alojario/features/trivia/domain/reglas_trivia.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 
 /// Frame 14: niveles desbloqueables de la trivia.
 class TriviaNivelesPage extends StatelessWidget {
   const TriviaNivelesPage({super.key});
-  static const nombres = [
-    ('AGUA Y VIDA', '¡A cuidar nuestro río!', Icons.water_drop),
-    ('NATURALEZA', 'Animales y plantas', Icons.park),
-    ('HISTORIA DE LOJA', 'Descubre el pasado', Icons.history_edu),
-    ('GUARDIÁN EXPERTO', '¡El gran reto final!', Icons.emoji_events),
-    ('MAESTRO DEL AGUA', 'Conserva y aprende', Icons.workspace_premium),
-  ];
+  List<(String, String, IconData)> get nombres =>
+      AppDependencies.catalogo.temas;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: AppDependencies.jugadorController,
@@ -42,7 +40,7 @@ class TriviaNivelesPage extends StatelessWidget {
           ? 'Completa el nivel anterior'
           : completo
           ? '✓ Completado · Volver a jugar'
-          : '${nombres[i].$2} · +${juego.premio(nivel)} 💧',
+          : '${nombres[i].$2} · +${control.premioDisponible(juego, nivel)} 💧',
       icono: disponible ? nombres[i].$3 : Icons.lock_outline,
       color: i.isEven ? AppColors.fondo : AppColors.recompensa,
       onTap: disponible
@@ -62,52 +60,47 @@ class TriviaNivelPage extends StatefulWidget {
 
 class _TriviaNivelPageState extends State<TriviaNivelPage>
     with PartidaConAvance<TriviaNivelPage> {
-  final _respuestas = <int>[];
+  late final TriviaController _partida;
+  late final List<PreguntaNivel> preguntas;
+  int get indice => _partida.preguntaActual;
+  int get puntos => _partida.puntaje;
+  int? get elegida => _partida.respuestaElegida;
   bool _error = false;
-  int indice = 0;
-  int puntos = 0;
-  int? elegida;
   bool terminado = false;
   bool verPista = false;
   bool guardando = false;
   ResultadoActividad? resultado;
-  late final List<PreguntaNivel> preguntas;
+
   @override
   void initState() {
     super.initState();
-    preguntas = NivelesLocalDataSource.niveles[widget.nivel - 1];
-    iniciarAvance(JuegoNivel.trivia, widget.nivel, (estado) {
-      final lista = estado['respuestas'];
-      if (lista is! List || lista.length > preguntas.length) return;
-      for (final (n, i) in lista.indexed) {
-        if (i is! int || i < 0 || i >= preguntas[n].opciones.length) break;
-        _respuestas.add(i);
-        if (i == preguntas[n].correcta) puntos++;
-        if (n == preguntas.length - 1) {
-          elegida = i;
-        } else {
-          indice++;
-        }
-      }
-    });
+    preguntas = AppDependencies.catalogo.trivia[widget.nivel - 1];
+    _partida = TriviaController(preguntas);
+    iniciarAvance(
+      JuegoNivel.trivia,
+      widget.nivel,
+      (datos) => _partida.restaurar(datos, mantenerUltima: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _partida.dispose();
+    super.dispose();
   }
 
   void responder(int i) {
-    if (elegida != null || guardando) return;
-    setState(() {
-      elegida = i;
-      if (i == preguntas[indice].correcta) puntos++;
-    });
+    if (!guardando) setState(() => _partida.responder(i));
   }
 
   Future<void> siguiente() async {
     if (guardando || terminado || elegida == null) return;
-    if (_respuestas.length == indice) {
-      _respuestas.add(elegida!);
-      guardarPaso({'respuestas': _respuestas});
+    final ultima = indice == preguntas.length - 1;
+    if (_partida.siguiente(mantenerUltima: true)) {
+      guardarPaso(_partida.progreso);
     }
-    if (indice == preguntas.length - 1) {
-      if (puntos >= 2) {
+    if (ultima) {
+      if (ReglasTrivia.aprobada(widget.nivel, puntos)) {
         setState(() => guardando = true);
         try {
           resultado = await AppDependencies.jugadorController.completarNivel(
@@ -133,8 +126,6 @@ class _TriviaNivelPageState extends State<TriviaNivelPage>
       if (mounted) setState(() => terminado = true);
     } else {
       setState(() {
-        indice++;
-        elegida = null;
         verPista = false;
       });
     }
@@ -165,14 +156,12 @@ class _TriviaNivelPageState extends State<TriviaNivelPage>
         nivel: widget.nivel,
         puntos: puntos,
         total: preguntas.length,
-        onSalir: puntos >= 2
+        onSalir: ReglasTrivia.aprobada(widget.nivel, puntos)
             ? () => Navigator.pop(context)
             : () => setState(() {
-                _respuestas.clear();
-                guardarPaso({'respuestas': <int>[]});
-                indice = 0;
-                puntos = 0;
-                elegida = null;
+                _partida.reiniciar();
+                guardarPaso(_partida.progreso);
+                _error = false;
                 terminado = false;
                 verPista = false;
               }),
@@ -199,8 +188,10 @@ class _TriviaNivelPageState extends State<TriviaNivelPage>
               : '¡Vamos! Lee bien y toca la opción que te parezca correcta.',
         ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          runSpacing: 6,
           children: [
             Text(
               'PREGUNTA ${indice + 1} DE ${preguntas.length}',
@@ -379,14 +370,16 @@ class LeccionSuperadaPage extends StatelessWidget {
   Widget build(BuildContext context) => AlojarioPage(
     pestanaActiva: 2,
     barraInferior: false,
-    titulo: puntos >= 2 ? '¡LECCIÓN SUPERADA!' : '¡SIGUE APRENDIENDO!',
+    titulo: ReglasTrivia.aprobada(nivel, puntos)
+        ? '¡LECCIÓN SUPERADA!'
+        : '¡SIGUE APRENDIENDO!',
     subtitulo: '¡GUARDIÁN DEL AGUA! · Nivel $nivel',
     children: [
       const Center(
         child: Icon(Icons.auto_awesome, size: 100, color: AppColors.recompensa),
       ),
       MascotaGuia(
-        mensaje: puntos >= 2
+        mensaje: ReglasTrivia.aprobada(nivel, puntos)
             ? '¡Superaste este nivel! ¡Vamos por más aventuras!'
             : '¡No te preocupes! Puedes intentarlo otra vez.',
       ),

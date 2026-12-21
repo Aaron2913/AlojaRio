@@ -1,3 +1,4 @@
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -29,7 +30,10 @@ class _LimpiaRioState extends State<LimpiaRio>
   @override
   void initState() {
     super.initState();
-    controller = LimpiezaController(nivel: widget.nivel);
+    controller = LimpiezaController(
+      nivel: widget.nivel,
+      disponibles: AppDependencies.catalogo.residuos,
+    );
     controller.addListener(_actualizar);
     iniciarAvance(JuegoNivel.limpieza, widget.nivel, (estado) {
       final ids = estado['recogidos'];
@@ -269,12 +273,10 @@ class _LimpiaRioState extends State<LimpiaRio>
             if (widget.nivel < ProgressionNiveles.maximo)
               BotonAlojario(
                 texto: 'SIGUIENTE NIVEL',
-                onPressed: () =>
-                    Navigator.of(context).pushReplacement<void, void>(
-                      MaterialPageRoute(
-                        builder: (_) => LimpiaRio(nivel: widget.nivel + 1),
-                      ),
-                    ),
+                onPressed: () => reemplazarPagina(
+                  context,
+                  LimpiaRio(nivel: widget.nivel + 1),
+                ),
               ),
             TextButton(
               onPressed: () => Navigator.pop(context),

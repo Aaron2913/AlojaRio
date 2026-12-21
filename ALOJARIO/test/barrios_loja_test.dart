@@ -14,7 +14,7 @@ void main() {
     expect(repo.porZona(3).length, 6);
     for (final b in todos) {
       expect(b.escenas.length, 3);
-      expect(b.foto.startsWith('assets/imagenes/barrios/'), isTrue);
+      expect(b.foto, 'assets/imagenes/barrios/${b.id}.jpg');
       expect(b.paginaFuente, greaterThan(0));
       expect(b.pregunta, isNotEmpty);
       expect(b.juego, isNotEmpty);

@@ -19,6 +19,9 @@ class JugadorModel {
       'recompensasCobradas': j.recompensasCobradas,
       'accesorios': j.accesorios,
       'retosCompletados': j.retosCompletados,
+      'recordsTrivia': j.recordsTrivia,
+      'preciosPagados': j.preciosPagados,
+      'pasosMapa': j.pasosMapa,
     },
   );
 
@@ -42,6 +45,16 @@ class JugadorModel {
       recompensasCobradas: lista('recompensasCobradas'),
       accesorios: lista('accesorios'),
       retosCompletados: lista('retosCompletados'),
+      recordsTrivia: Map<String, int>.unmodifiable(
+        datos['recordsTrivia'] as Map? ?? const {},
+      ),
+      preciosPagados: Map<String, int>.unmodifiable(
+        datos['preciosPagados'] as Map? ?? const {},
+      ),
+      pasosMapa: Map.unmodifiable({
+        for (final entrada in (datos['pasosMapa'] as Map? ?? const {}).entries)
+          entrada.key as String: List<int>.unmodifiable(entrada.value as List),
+      }),
     );
   }
 }

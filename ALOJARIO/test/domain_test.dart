@@ -1,3 +1,4 @@
+import 'package:alojario/features/catalogo/data/catalogo_juego.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alojario/features/jugador/data/datasources/jugador_memory_datasource.dart';
 import 'package:alojario/features/jugador/data/repositories/jugador_repository_impl.dart';
@@ -26,7 +27,7 @@ void main() {
   });
 
   test('La misión recoge cada residuo una sola vez', () {
-    final ctrl = LimpiezaController();
+    final ctrl = LimpiezaController(disponibles: CatalogoJuego.demo.residuos);
     expect(ctrl.recoger('botella'), isTrue);
     expect(ctrl.recoger('botella'), isFalse);
     expect(ctrl.recoger('funda'), isTrue);

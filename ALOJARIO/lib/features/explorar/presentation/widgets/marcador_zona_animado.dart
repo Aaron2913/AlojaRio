@@ -6,16 +6,71 @@ class MarcadorZonaAnimado extends StatefulWidget {
   const MarcadorZonaAnimado({
     super.key,
     required this.numero,
+    this.nombre,
     required this.color,
     required this.seleccionado,
     required this.onTap,
   });
 
+  final String? nombre;
   final int numero;
   final Color color;
   final bool seleccionado;
   final VoidCallback onTap;
 
+  Widget _conNombre(String nombre) => Semantics(
+    button: true,
+    label: "Explorar zona $nombre",
+    child: GestureDetector(
+      key: Key('zona_$numero'),
+      onTap: onTap,
+      child: AnimatedScale(
+        scale: seleccionado ? 1.17 : 1,
+        curve: Curves.easeOutBack,
+        duration: const Duration(milliseconds: 320),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: color, width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: .25),
+                blurRadius: 16,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: color,
+                child: Text(
+                  '$numero',
+                  style: const TextStyle(
+                    color: AppColors.texto,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                nombre,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.texto,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
   @override
   State<MarcadorZonaAnimado> createState() => _MarcadorZonaAnimadoState();
 }
@@ -33,15 +88,17 @@ class _MarcadorZonaAnimadoState extends State<MarcadorZonaAnimado>
       lowerBound: 0,
       upperBound: 1,
     );
-    if (widget.seleccionado) _pulso.repeat(reverse: true);
+    if (widget.nombre == null && widget.seleccionado) {
+      _pulso.repeat(reverse: true);
+    }
   }
 
   @override
   void didUpdateWidget(covariant MarcadorZonaAnimado oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.seleccionado && !oldWidget.seleccionado) {
+    if (widget.nombre == null && widget.seleccionado && !_pulso.isAnimating) {
       _pulso.repeat(reverse: true);
-    } else if (!widget.seleccionado && oldWidget.seleccionado) {
+    } else if (widget.nombre != null || !widget.seleccionado) {
       _pulso.stop();
       _pulso.value = 0;
     }
@@ -55,6 +112,8 @@ class _MarcadorZonaAnimadoState extends State<MarcadorZonaAnimado>
 
   @override
   Widget build(BuildContext context) {
+    final nombre = widget.nombre;
+    if (nombre != null) return widget._conNombre(nombre);
     return AnimatedBuilder(
       animation: _pulso,
       builder: (context, child) => Transform.scale(

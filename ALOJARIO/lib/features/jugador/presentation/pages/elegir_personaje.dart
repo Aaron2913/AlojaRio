@@ -1,3 +1,5 @@
+import 'package:alojario/core/navigation/navegacion.dart';
+import 'package:alojario/core/navigation/salida_protegida.dart';
 import 'package:alojario/core/error/app_exception.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
@@ -34,7 +36,7 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
   }
 
   Future<void> _confirmar() async {
-    if (_confirmando) return;
+    if (_confirmando || !rutaActiva(context)) return;
     setState(() => _confirmando = true);
     try {
       await AppDependencies.jugadorController.seleccionar(
@@ -43,11 +45,9 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
       );
       if (!mounted) return;
       // Confirma en Supabase ANTES de quitar el registro del historial.
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => Inicio(nombre: widget.nombre, personaje: personaje),
-        ),
-        (route) => false,
+      establecerRaiz(
+        context,
+        Inicio(nombre: widget.nombre, personaje: personaje),
       );
     } catch (e) {
       if (!mounted) return;
@@ -67,18 +67,28 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SalidaProtegida(
+    guardando: _confirmando,
+    aviso: personaje == 'Goti'
+        ? null
+        : 'Volverás a elegir compañero. Tu apodo seguirá escrito.',
+    child: _formulario(context),
+  );
+
+  Widget _formulario(BuildContext context) {
     final otros = personajes.keys
         .where((nombre) => nombre != personaje)
         .toList();
     return Scaffold(
       backgroundColor: AppColors.crema,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 23),
-            child: SizedBox(
-              height: constraints.maxHeight < 810 ? 810 : constraints.maxHeight,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -101,7 +111,9 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
                       Row(
                         children: [
                           IconButton(
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: _confirmando
+                                ? null
+                                : () => Navigator.maybePop(context),
                             tooltip: 'Regresar',
                             icon: const Icon(
                               Icons.arrow_back_ios_new_rounded,
@@ -109,22 +121,27 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
                               size: 20,
                             ),
                           ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 19,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            child: const Text(
-                              'PASO 2 DE 2',
-                              style: TextStyle(
-                                color: AppColors.azulOscuro,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 19,
+                                  vertical: 11,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(22),
+                                ),
+                                child: const Text(
+                                  'PASO 2 DE 2',
+                                  style: TextStyle(
+                                    color: AppColors.azulOscuro,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -182,24 +199,26 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
                       SizedBox(
-                        height: 60,
                         width: double.infinity,
                         child: ElevatedButton(
                           key: const Key('confirmar_companero'),
                           onPressed: _confirmando ? null : _confirmar,
                           style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(48, 56),
                             backgroundColor: AppColors.azulRio,
-                            foregroundColor: Colors.white,
+                            foregroundColor: AppColors.texto,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(23),
                             ),
                           ),
                           child: Text(
-                            '¡VAMOS, ${personaje.toUpperCase()}!',
+                            _confirmando
+                                ? 'Guardando…'
+                                : '¡VAMOS, ${personaje.toUpperCase()}!',
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
@@ -227,13 +246,13 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
       side: const BorderSide(color: AppColors.azulRio, width: 3),
     ),
     child: Container(
-      height: 220,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      constraints: const BoxConstraints(minHeight: 200),
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           Container(
-            width: 146,
-            height: 146,
+            width: MediaQuery.sizeOf(context).width < 400 ? 92 : 132,
+            height: 132,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: fondos[nombre],
@@ -310,8 +329,9 @@ class _ElegirPersonajeState extends State<ElegirPersonaje> {
     child: InkWell(
       onTap: () => _elegir(nombre),
       borderRadius: BorderRadius.circular(23),
-      child: SizedBox(
-        height: 158,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 158),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

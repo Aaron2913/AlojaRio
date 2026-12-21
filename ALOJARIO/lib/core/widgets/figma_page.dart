@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation/salida_protegida.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/features/inicio/presentation/widgets/barra_navegacion.dart';
@@ -15,6 +16,8 @@ class AlojarioPage extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.barraInferior = true,
     this.pestanaActiva = 1,
+    this.guardando = false,
+    this.avisoSalida,
   });
   final String titulo;
   final String subtitulo;
@@ -23,65 +26,88 @@ class AlojarioPage extends StatelessWidget {
   final bool mostrarSaldo;
   final bool barraInferior;
   final int pestanaActiva;
+  final bool guardando;
+  final String? avisoSalida;
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: colorFondo,
-    bottomNavigationBar: barraInferior
-        ? barraNavegacionRaiz(context, seleccionado: pestanaActiva)
-        : null,
-    body: SafeArea(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 430),
-        curve: Curves.easeOutCubic,
-        builder: (context, t, child) => Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, (1 - t) * 17),
-            child: child,
-          ),
-        ),
-        child: ListView(
-          padding: padding,
-          children: [
-            Row(
-              children: [
-                if (Navigator.of(context).canPop()) ...[
-                  IconButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: AppColors.texto,
-                    ),
-                    tooltip: 'Volver',
-                  ),
-                  const SizedBox(width: 3),
-                ],
-                const Spacer(),
-                if (mostrarSaldo)
-                  const Flexible(flex: 4, child: SaldoGotitas()),
-              ],
+  Widget build(BuildContext context) => SalidaProtegida(
+    guardando: guardando,
+    aviso: avisoSalida,
+    child: Scaffold(
+      backgroundColor: colorFondo,
+      bottomNavigationBar: barraInferior
+          ? barraNavegacionRaiz(context, seleccionado: pestanaActiva)
+          : null,
+      body: SafeArea(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 430),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * 17),
+              child: child,
             ),
-            const SizedBox(height: 14),
-            Text(
-              titulo,
-              style: const TextStyle(
-                fontSize: 29,
-                fontWeight: FontWeight.w900,
-                height: 1.10,
-                color: AppColors.texto,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: padding,
+                children: [
+                  Row(
+                    children: [
+                      if (Navigator.of(context).canPop()) ...[
+                        IconButton(
+                          onPressed: guardando
+                              ? null
+                              : () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new,
+                            color: AppColors.texto,
+                          ),
+                          tooltip: 'Volver',
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                      const Spacer(),
+                      if (mostrarSaldo)
+                        const Flexible(flex: 4, child: SaldoGotitas()),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      titulo,
+                      style: const TextStyle(
+                        fontSize: 29,
+                        fontWeight: FontWeight.w900,
+                        height: 1.10,
+                        color: AppColors.texto,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    subtitulo,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.azulOscuro,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ...children,
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              subtitulo,
-              style: const TextStyle(fontSize: 15, color: AppColors.azulOscuro),
-            ),
-            const SizedBox(height: 24),
-            ...children,
-          ],
+          ),
         ),
       ),
     ),
@@ -121,7 +147,7 @@ class SaldoGotitas extends StatelessWidget {
             const Text(
               'DEMO · NO SE GUARDA EN SUPABASE',
               style: TextStyle(
-                fontSize: 8,
+                fontSize: 11,
                 fontWeight: FontWeight.bold,
                 color: AppColors.azulOscuro,
               ),
@@ -129,6 +155,32 @@ class SaldoGotitas extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// El alto lo decide el contenido, incluso cuando aumenta el tamaño de letra.
+class CuadriculaAdaptable extends StatelessWidget {
+  const CuadriculaAdaptable({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, limites) {
+      const espacio = 12.0;
+      final minimo = MediaQuery.textScalerOf(context).scale(14) * 9;
+      final columnas = ((limites.maxWidth + espacio) / (minimo + espacio))
+          .floor()
+          .clamp(1, 3);
+      final ancho = (limites.maxWidth - espacio * (columnas - 1)) / columnas;
+      return Wrap(
+        spacing: espacio,
+        runSpacing: espacio,
+        children: [
+          for (final tarjeta in children)
+            SizedBox(width: ancho, child: tarjeta),
+        ],
+      );
+    },
   );
 }
 
@@ -166,13 +218,16 @@ class _AlojarioCardState extends State<AlojarioCard> {
       scale: _presionada ? 0.98 : 1.0,
       duration: const Duration(milliseconds: 130),
       curve: Curves.easeOut,
-      child: Material(
-        borderRadius: BorderRadius.circular(24),
-        color: widget.color,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onTap,
-          child: Padding(padding: widget.padding, child: widget.child),
+      child: Semantics(
+        button: widget.onTap != null ? true : null,
+        child: Material(
+          borderRadius: BorderRadius.circular(24),
+          color: widget.color,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            child: Padding(padding: widget.padding, child: widget.child),
+          ),
         ),
       ),
     ),
@@ -194,7 +249,6 @@ class BotonAlojario extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    height: 56,
     child: ElevatedButton.icon(
       onPressed: onPressed,
       icon: Icon(icono ?? Icons.arrow_forward_rounded),
@@ -204,6 +258,8 @@ class BotonAlojario extends StatelessWidget {
         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
       ),
       style: ElevatedButton.styleFrom(
+        minimumSize: const Size(48, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         backgroundColor: color,
         foregroundColor: AppColors.texto,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
@@ -276,6 +332,3 @@ void avisoAlojario(BuildContext context, String mensaje) {
     SnackBar(content: Text(mensaje), duration: const Duration(seconds: 3)),
   );
 }
-
-Future<T?> abrirPagina<T>(BuildContext context, Widget pagina) =>
-    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => pagina));

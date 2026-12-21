@@ -72,4 +72,12 @@ function Test-PostgresConcurrency {
        from public.player_profiles where user_id='$id'"
     if ($valid -ne 't') { throw 'Saldo, estrellas o inventario incoherentes' }
     Write-Output 'OK saldo, inventario y estrellas tras tres carreras'
+    Invoke-TestRace "select public.alojario_rename_player('Sol','Río');" "select public.alojario_rename_player('Sol','Luz');" @('t','f')
+    $marca = Invoke-TestSql -Query "set role authenticated; set request.jwt.claim.sub='$id';
+        do 'begin perform public.alojario_save_exploration(''reto_album'',0,1); end;';
+        select public.alojario_pending_games()->>'reto_album';"
+    if ($marca -notmatch '^[0-9T:Z.+-]+$') { throw 'Marca de avance inválida' }
+    $descartar = "select public.alojario_discard_progress('reto_album','$marca');"
+    Invoke-TestRace $descartar $descartar @('t','f')
+    Write-Output 'OK edición y descarte simultáneos'
 }

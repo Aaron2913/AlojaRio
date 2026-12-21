@@ -1,5 +1,7 @@
 import 'package:alojario/core/error/app_exception.dart';
 import 'package:flutter/material.dart';
+import '../../domain/consultar_tienda.dart';
+import 'package:alojario/core/widgets/estado_contenido.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/widgets/figma_page.dart';
@@ -7,7 +9,7 @@ import 'package:alojario/core/widgets/personaje_estilo.dart';
 import 'package:alojario/features/jugador/domain/entities/accesorio.dart';
 import 'package:alojario/features/jugador/domain/usecases/comprar_accesorio.dart';
 
-/// Frame 29. Los precios no son mock: la compra modifica el saldo persistido.
+/// La compra confirma el precio de la oferta mostrada.
 class TiendaGotitasPage extends StatefulWidget {
   const TiendaGotitasPage({super.key});
   @override
@@ -23,24 +25,51 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
     'corona': 'assets/imagenes/tienda_corona.png',
     'mochila': 'assets/imagenes/tienda_mochila.png',
   };
-  static const colores = <Color>[
-    Color(0xFFFFE49B),
-    Color(0xFFBDEFFB),
-    Color(0xFFCFBEFF),
-    Color(0xFF97E5D9),
-  ];
+  static const colores = <String, Color>{
+    'sombrero': Color(0xFFFFE49B),
+    'gorro': Color(0xFFBDEFFB),
+    'corona': Color(0xFFCFBEFF),
+    'mochila': Color(0xFF97E5D9),
+  };
+  VistaTienda _vista = VistaTienda.todos;
+  OrdenTienda _orden = OrdenTienda.catalogo;
+
   bool _comprando = false;
-  Future<void> _seleccionar(Accesorio a) async {
+  Object? _errorCatalogo;
+
+  Future<void> _actualizar() async {
     if (_comprando) return;
+    setState(() => _comprando = true);
+    try {
+      await AppDependencies.jugadorController.recargar();
+      _errorCatalogo = null;
+    } catch (e) {
+      _errorCatalogo = e;
+    } finally {
+      if (mounted) setState(() => _comprando = false);
+    }
+  }
+
+  Future<void> _seleccionar(Accesorio a) async {
+    if (_comprando || ModalRoute.of(context)?.isCurrent != true) return;
     final controller = AppDependencies.jugadorController;
     if (controller.accesorios.contains(a.id)) {
+      final quitar =
+          controller.accesorioEquipado == a.id ||
+          controller.accesorioEspalda == a.id;
       setState(() => _comprando = true);
       try {
-        final resultado = await controller.equipar(a.id);
+        final resultado = quitar
+            ? await controller.quitar(a.id)
+            : await controller.equipar(a.id);
         if (mounted) {
           avisoAlojario(
             context,
-            resultado ? '¡${a.nombre} equipado!' : 'No se pudo equipar.',
+            !resultado
+                ? 'No se pudo cambiar el estilo. Actualiza la tienda.'
+                : quitar
+                ? 'Quitaste ${a.nombre}. Sigue en tu inventario.'
+                : '¡${a.nombre} equipado!',
           );
         }
       } catch (e) {
@@ -65,6 +94,7 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         title: Text('¿Comprar ${a.nombre}?'),
         content: Text(
           'Cuesta ${a.precio} gotitas. Ahora tienes ${controller.gotitas}. ¿Quieres canjearlas?',
@@ -84,7 +114,7 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
     if (!mounted || confirmar != true) return;
     setState(() => _comprando = true);
     try {
-      final resultado = await controller.comprar(a.id);
+      final resultado = await controller.comprar(a.id, precio: a.precio);
       if (!mounted) return;
       switch (resultado) {
         case ResultadoCompra.comprado:
@@ -104,6 +134,11 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
           }
         case ResultadoCompra.saldoInsuficiente:
           avisoAlojario(context, 'Saldo insuficiente.');
+        case ResultadoCompra.precioCambiado:
+          avisoAlojario(
+            context,
+            'El precio cambió. Revisa el nuevo valor antes de canjear.',
+          );
         case ResultadoCompra.invalido:
           avisoAlojario(context, 'No fue posible completar la compra.');
       }
@@ -126,7 +161,14 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
   Widget build(BuildContext context) {
     final c = AppDependencies.jugadorController;
     final saldo = c.gotitas;
+    final visibles = consultarTienda(
+      c.catalogo.accesorios,
+      c.jugador,
+      vista: _vista,
+      orden: _orden,
+    );
     return AlojarioPage(
+      guardando: _comprando,
       pestanaActiva: 3,
       key: const Key('pantalla_29_tienda'),
       titulo: 'Tienda de gotitas',
@@ -148,28 +190,30 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
                 ),
               ),
               const SizedBox(width: 15),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'TUS GOTITAS',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'TUS GOTITAS',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$saldo 💧',
-                    key: const Key('saldo_tienda'),
-                    style: const TextStyle(
-                      color: AppColors.recompensa,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
+                    const SizedBox(height: 2),
+                    Text(
+                      '$saldo 💧',
+                      key: const Key('saldo_tienda'),
+                      style: const TextStyle(
+                        color: AppColors.recompensa,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -185,7 +229,7 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
             children: [
               PersonajeEstilo(
                 personaje: c.jugador?.personaje ?? 'Goti',
-                ancho: 125,
+                ancho: MediaQuery.sizeOf(context).width < 400 ? 76 : 125,
                 alto: 142,
               ),
               const SizedBox(width: 9),
@@ -203,7 +247,7 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
                     ),
                     const SizedBox(height: 7),
                     const Text(
-                      'Combina un accesorio de cabeza y una mochila.',
+                      'Toca un accesorio para equiparlo o quitarlo. Los cambios se guardan al instante.',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -235,102 +279,173 @@ class _TiendaGotitasPageState extends State<TiendaGotitasPage> {
           ),
         ),
         const SizedBox(height: 13),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: CatalogoAccesorios.accesorios.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 11,
-            mainAxisSpacing: 11,
-            childAspectRatio: 0.88,
+        if (_errorCatalogo != null)
+          EstadoContenido.fallo(
+            _errorCatalogo,
+            'No pudimos actualizar la tienda.',
           ),
-          itemBuilder: (context, index) {
-            final a = CatalogoAccesorios.accesorios[index];
-            final comprado = c.accesorios.contains(a.id);
-            final equipado = a.id == 'mochila'
-                ? c.accesorioEspalda == 'mochila' ||
-                      c.accesorioEquipado == 'mochila'
-                : c.accesorioEquipado == a.id;
-            return AnimatedScale(
-              scale: equipado ? 1.035 : 1,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutBack,
-              child: AlojarioCard(
-                onTap: _comprando ? null : () => _seleccionar(a),
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 40,
-                      backgroundColor: colores[index],
-                      child: Image.asset(
-                        imagenes[a.id]!,
-                        key: Key('icono_tienda_${a.id}'),
-                        width: 75,
-                        height: 75,
-                        fit: BoxFit.contain,
+        TextButton.icon(
+          onPressed: _comprando ? null : _actualizar,
+          icon: const Icon(Icons.refresh),
+          label: Text(
+            _errorCatalogo == null ? 'Actualizar tienda' : 'Reintentar',
+          ),
+        ),
+
+        if (_errorCatalogo == null && c.catalogo.accesorios.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final tipo in VistaTienda.values)
+                ChoiceChip(
+                  key: Key('tienda_${tipo.name}'),
+                  label: Text(switch (tipo) {
+                    VistaTienda.todos => 'Todos',
+                    VistaTienda.comprables => 'Puedo comprar',
+                    VistaTienda.propios => 'Mis accesorios',
+                  }),
+                  selected: _vista == tipo,
+                  onSelected: _comprando
+                      ? null
+                      : (activo) => setState(
+                          () => _vista = activo ? tipo : VistaTienda.todos,
+                        ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          DropdownButton<OrdenTienda>(
+            key: const Key('orden_tienda'),
+            isExpanded: true,
+            itemHeight: null,
+            value: _orden,
+            items: const [
+              DropdownMenuItem(
+                value: OrdenTienda.catalogo,
+                child: Text('Orden del catálogo'),
+              ),
+              DropdownMenuItem(
+                value: OrdenTienda.menorPrecio,
+                child: Text('Menor precio primero'),
+              ),
+              DropdownMenuItem(
+                value: OrdenTienda.mayorPrecio,
+                child: Text('Mayor precio primero'),
+              ),
+            ],
+            onChanged: _comprando
+                ? null
+                : (orden) {
+                    if (orden != null) setState(() => _orden = orden);
+                  },
+          ),
+          if (_vista != VistaTienda.todos || _orden != OrdenTienda.catalogo)
+            TextButton.icon(
+              onPressed: _comprando
+                  ? null
+                  : () => setState(() {
+                      _vista = VistaTienda.todos;
+                      _orden = OrdenTienda.catalogo;
+                    }),
+              icon: const Icon(Icons.filter_alt_off_outlined),
+              label: const Text('Limpiar filtros'),
+            ),
+          const SizedBox(height: 14),
+        ],
+        if (_errorCatalogo == null && c.catalogo.accesorios.isEmpty)
+          const EstadoContenido(
+            EstadoVista.vacio,
+            'No hay accesorios disponibles.',
+          )
+        else if (_errorCatalogo == null && visibles.isEmpty)
+          EstadoContenido(
+            EstadoVista.vacio,
+            _vista == VistaTienda.propios
+                ? 'Aún no tienes accesorios.'
+                : 'No hay accesorios nuevos que puedas comprar con tu saldo.',
+          )
+        else if (_errorCatalogo == null)
+          CuadriculaAdaptable(
+            children: List.generate(visibles.length, (index) {
+              final a = visibles[index];
+              final comprado = c.accesorios.contains(a.id);
+              final pagado = c.jugador?.preciosPagados[a.id];
+              final equipado = a.id == 'mochila'
+                  ? c.accesorioEspalda == 'mochila' ||
+                        c.accesorioEquipado == 'mochila'
+                  : c.accesorioEquipado == a.id;
+              final tarjeta = AnimatedScale(
+                key: ValueKey(a.id),
+                scale: equipado ? 1.035 : 1,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                child: AlojarioCard(
+                  onTap: _comprando ? null : () => _seleccionar(a),
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        radius: 40,
+                        backgroundColor: colores[a.id],
+                        child: Image.asset(
+                          imagenes[a.id]!,
+                          key: Key('icono_tienda_${a.id}'),
+                          width: 75,
+                          height: 75,
+                          fit: BoxFit.contain,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      a.nombre,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: const TextStyle(
-                        color: AppColors.texto,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.fondo,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        equipado
-                            ? '✓ EQUIPADO'
-                            : comprado
-                            ? 'EQUIPAR'
-                            : '💧 ${a.precio}',
+                      const SizedBox(height: 10),
+                      Text(
+                        a.nombre,
+                        textAlign: TextAlign.center,
+
                         style: const TextStyle(
-                          color: AppColors.azulOscuro,
-                          fontSize: 12,
+                          color: AppColors.texto,
+                          fontSize: 15,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.fondo,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          equipado
+                              ? '✓ QUITAR'
+                              : comprado
+                              ? 'EQUIPAR'
+                              : '💧 ${a.precio}',
+                          style: const TextStyle(
+                            color: AppColors.azulOscuro,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
-        ),
+              );
+              if (pagado == null) return tarjeta;
+              return Tooltip(
+                message: 'Pagaste $pagado gotitas',
+                child: tarjeta,
+              );
+            }),
+          ),
         const SizedBox(height: 19),
         BotonAlojario(
-          texto: '¡GUARDAR MI ESTILO!',
+          texto: 'LISTO',
           icono: Icons.check_circle,
-          onPressed: () {
-            final cabeza = c.nombreAccesorio;
-            final mochila =
-                c.accesorioEspalda == 'mochila' ||
-                c.accesorioEquipado == 'mochila';
-            avisoAlojario(
-              context,
-              cabeza == null && !mochila
-                  ? 'Toca un accesorio para comprarlo y equiparlo.'
-                  : '¡Tu estilo está guardado en tu perfil!'
-                        '${cabeza == null ? '' : ' $cabeza.'}'
-                        '${mochila ? ' Mochila.' : ''}',
-            );
-          },
+          onPressed: _comprando ? null : () => Navigator.maybePop(context),
         ),
         const SizedBox(height: 10),
         const Text(

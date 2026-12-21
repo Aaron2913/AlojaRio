@@ -1,7 +1,13 @@
 import '../entities/jugador.dart';
 import '../entities/accesorio.dart';
 
-enum ResultadoCompra { comprado, yaComprado, saldoInsuficiente, invalido }
+enum ResultadoCompra {
+  comprado,
+  yaComprado,
+  saldoInsuficiente,
+  precioCambiado,
+  invalido,
+}
 
 /// Reglas locales de compra. La escritura se confirma en el repositorio.
 abstract final class ComprarAccesorio {
@@ -21,6 +27,7 @@ abstract final class ComprarAccesorio {
       equipar(
         jugador.copyWith(
           gotitas: jugador.gotitas - item.precio,
+          preciosPagados: {...jugador.preciosPagados, id: item.precio},
           accesorios: [...jugador.accesorios, id],
         ),
         id,

@@ -1,3 +1,4 @@
+import 'package:alojario/features/catalogo/data/catalogo_juego.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/features/inicio/presentation/pages/inicio.dart';
@@ -53,7 +54,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         expect(tester.widget<LimpiaRio>(find.byType(LimpiaRio)).nivel, nivel);
         final objetivo = metas[nivel - 1];
-        final tablero = LimpiezaController(nivel: nivel);
+        final tablero = LimpiezaController(
+          disponibles: CatalogoJuego.demo.residuos,
+          nivel: nivel,
+        );
         final fichas = tablero.tablero
             .map((r) => find.byKey(ValueKey('residuo_${r.id}')))
             .toList();
@@ -123,6 +127,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: TabJuegos(
+            control: AppDependencies.jugadorController,
             abrirJuego: (_) {},
             completadas: const [
               'limpia_rio_nivel_1',

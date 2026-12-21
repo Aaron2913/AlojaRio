@@ -13,6 +13,10 @@ abstract final class CatalogoAccesorios {
     Accesorio('corona', 'Corona', 90),
     Accesorio('mochila', 'Mochila', 120),
   ];
+  // Identificadores que tienen ilustración y posición de equipo en esta versión.
+  static bool admite(String id) =>
+      const {'sombrero', 'gorro', 'corona', 'mochila'}.contains(id);
+
   static Accesorio? porId(String id) {
     for (final item in accesorios) {
       if (item.id == id) return item;

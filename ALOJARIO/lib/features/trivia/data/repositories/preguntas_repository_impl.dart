@@ -6,6 +6,5 @@ class PreguntasRepositoryImpl implements PreguntasRepository {
   const PreguntasRepositoryImpl(this.datasource);
   final PreguntasLocalDataSource datasource;
   @override
-  List<Pregunta> obtenerTodas() =>
-      datasource.obtener().map((p) => p.toEntity()).toList(growable: false);
+  List<Pregunta> obtenerTodas() => List.unmodifiable(datasource.obtener());
 }

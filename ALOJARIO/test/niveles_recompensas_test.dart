@@ -1,3 +1,4 @@
+import 'package:alojario/features/catalogo/data/catalogo_juego.dart';
 import 'package:alojario/features/jugador/data/datasources/jugador_memory_datasource.dart';
 import 'package:alojario/features/jugador/data/datasources/supabase_jugador_datasource.dart';
 import 'package:alojario/features/jugador/data/repositories/jugador_repository_impl.dart';
@@ -9,6 +10,7 @@ import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alojario/features/retos/domain/reto_sector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'fixtures/perfil_supabase.dart';
 
 void main() {
   test(
@@ -74,7 +76,10 @@ void main() {
   const objetivos = [6, 8, 12, 15, 18];
   for (var nivel = 1; nivel <= objetivos.length; nivel++) {
     test('Limpieza $nivel contiene exactamente los objetos necesarios', () {
-      final c = LimpiezaController(nivel: nivel);
+      final c = LimpiezaController(
+        disponibles: CatalogoJuego.demo.residuos,
+        nivel: nivel,
+      );
       addTearDown(c.dispose);
       expect(c.objetivo, objetivos[nivel - 1]);
       expect(c.tablero.map((r) => r.id).toSet(), hasLength(c.objetivo));
@@ -262,17 +267,20 @@ class _Nube implements SupabaseJugadorDataSource {
   }) async {
     ultimoPuntaje = puntaje;
     if (respuesta['newly_completed'] == true) {
-      registros.add({'activity_id': id, 'reward_amount': respuesta['reward']});
+      registros.add({
+        'activity_id': id,
+        'reward_amount': respuesta['reward'],
+        'best_score': puntaje,
+      });
     }
     return respuesta;
   }
 
   @override
-  Future<Map<String, dynamic>?> perfil() async => {};
-  @override
-  Future<List<Map<String, dynamic>>> actividades() async => registros;
-  @override
-  Future<List<Map<String, dynamic>>> inventario() async => [];
+  Future<Map<String, dynamic>?> perfil() async => {
+    ...perfilDePrueba(),
+    'activities': registros,
+  };
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

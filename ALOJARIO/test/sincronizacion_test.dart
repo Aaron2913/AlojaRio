@@ -1,3 +1,5 @@
+import 'package:alojario/core/config/configuracion_juego.dart';
+import 'fixtures/catalogo.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:alojario/core/di/app_dependencies.dart';
@@ -13,6 +15,7 @@ import 'package:alojario/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'fixtures/perfil_supabase.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -231,6 +234,52 @@ void main() {
     },
   );
 
+  test(
+    'Una lectura incompleta conserva el perfil hasta el reintento',
+    () async {
+      final nube = _Nube();
+      final c = JugadorController(SupabaseJugadorRepository(nube));
+      addTearDown(c.dispose);
+      await c.recargar();
+      final confirmado = c.jugador;
+      for (final datos in [
+        perfilDePrueba()..remove('drop_balance'),
+        perfilDePrueba()..remove('equipped_back'),
+        perfilDePrueba()..['mascot'] = null,
+        perfilDePrueba()..['league_points'] = 1.5,
+        perfilDePrueba()..['stars'] = -1,
+      ]) {
+        nube.lectura = Future.value(datos);
+        await expectLater(
+          c.recargar(),
+          throwsA(same(AppException.perfilInvalido)),
+        );
+        expect(c.jugador, same(confirmado));
+        expect(c.errorSincronizacion, AppException.perfilInvalido);
+      }
+      nube.lectura = Future.value(perfilDePrueba(saldo: 0));
+      nube.retos.add({'activity_id': 'reto_ayuda', 'best_score': null});
+      await expectLater(
+        c.recargar(),
+        throwsA(same(AppException.perfilInvalido)),
+      );
+      expect(c.jugador, same(confirmado));
+      nube.retos.single['reward_amount'] = 0;
+      nube.objetos.add({'accessory_id': null});
+      await expectLater(
+        c.recargar(),
+        throwsA(same(AppException.perfilInvalido)),
+      );
+      expect(c.jugador, same(confirmado));
+      nube.objetos.clear();
+      await c.recargar();
+      expect(c.gotitas, 0);
+      expect(c.completo('reto_ayuda'), isTrue);
+      expect(c.jugador!.recompensasCobradas, isEmpty);
+      expect(c.errorSincronizacion, isNull);
+    },
+  );
+
   test('Una sesión expirada no sustituye el perfil por DEMO', () async {
     final nube = _Nube();
     final c = JugadorController(SupabaseJugadorRepository(nube));
@@ -246,25 +295,39 @@ void main() {
   });
 
   test('Un modo ambiguo o una conexión incompleta no se abren como DEMO', () {
+    String claveAnterior(String rol) {
+      final datos = base64Url.encode(utf8.encode(jsonEncode({'role': rol})));
+      return 'cabecera.${datos.replaceAll('=', '')}.firma';
+    }
+
+    const publica = 'sb_publishable_prueba';
     for (final (url, clave, demo) in [
       ('', '', false),
       ('https://ejemplo.test', '', true),
-      ('https://ejemplo.test', 'publica', true),
-      ('ejemplo', 'publica', false),
+      ('https://ejemplo.test', publica, true),
+      ('ejemplo', publica, false),
+      ('https://nombre@ejemplo.test', publica, false),
+      ('http://ejemplo.test', publica, false),
+      ('https://ejemplo.test', 'sb_secret_prueba', false),
+      ('https://ejemplo.test', ' sb_secret_prueba', false),
+      ('https://ejemplo.test', 'sin.formato.valido', false),
+      ('https://ejemplo.test', claveAnterior('service_role'), false),
+      ('https://ejemplo.test', claveAnterior('authenticated'), false),
     ]) {
       expect(
-        () => AppDependencies.validarConfiguracion(
-          url: url,
-          clave: clave,
-          demo: demo,
-        ),
+        () => ConfiguracionJuego.validar(url: url, clave: clave, demo: demo),
         throwsA(same(AppException.configuracion)),
       );
     }
-    AppDependencies.validarConfiguracion(url: '', clave: '', demo: true);
-    AppDependencies.validarConfiguracion(
+    ConfiguracionJuego.validar(url: '', clave: '', demo: true);
+    ConfiguracionJuego.validar(
       url: 'https://ejemplo.test',
-      clave: 'publica',
+      clave: publica,
+      demo: false,
+    );
+    ConfiguracionJuego.validar(
+      url: 'http://127.0.0.1:54321',
+      clave: claveAnterior('anon'),
       demo: false,
     );
   });
@@ -301,6 +364,8 @@ class _Nube implements SupabaseJugadorDataSource {
   int compras = 0;
   bool sinInventario = false;
   bool expirada = false;
+  final retos = <Map<String, dynamic>>[];
+  final objetos = <Map<String, dynamic>>[];
   Future<Map<String, dynamic>?>? lectura;
   @override
   Future<void> iniciarSesion() async {
@@ -308,27 +373,26 @@ class _Nube implements SupabaseJugadorDataSource {
   }
 
   @override
-  Future<Map<String, dynamic>?> perfil() =>
-      lectura ??
-      Future.value({
-        'display_name': 'Mar',
-        'mascot': 'Goti',
-        'drop_balance': saldo,
-      });
-  @override
-  Future<List<Map<String, dynamic>>> actividades() async => [];
-  @override
-  Future<List<Map<String, dynamic>>> inventario() async {
+  Future<Map<String, dynamic>?> perfil() async {
     if (sinInventario) throw Exception('Sin red');
-    return [
-      if (compras > 0) {'accessory_id': 'sombrero'},
-    ];
+    final p = lectura == null ? perfilDePrueba(saldo: saldo) : await lectura!;
+    if (p == null) return null;
+    return {
+      ...p,
+      'activities': retos,
+      'inventory': [
+        ...objetos,
+        if (compras > 0) {'accessory_id': 'sombrero', 'price_paid': 65},
+      ],
+    };
   }
 
   @override
-  Future<String> comprar(String id) async {
+  Future<Map<String, dynamic>> catalogo() async => catalogoDePrueba();
+  @override
+  Future<String> comprar(String id, int precio) async {
     compras++;
-    saldo -= 65;
+    saldo -= precio;
     return 'comprado';
   }
 

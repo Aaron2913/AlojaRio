@@ -1,3 +1,6 @@
+import 'package:alojario/features/trivia/domain/reglas_trivia.dart';
+import 'package:alojario/features/catalogo/domain/catalogo.dart';
+import 'package:alojario/features/jugador/domain/entities/liga.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -5,12 +8,13 @@ import 'package:alojario/features/retos/domain/reto_sector.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import 'package:alojario/features/jugador/domain/entities/resultado_actividad.dart';
 import '../../domain/entities/jugador.dart';
-import '../../domain/entities/accesorio.dart';
 import '../../domain/repositories/jugador_repository.dart';
 import '../../domain/usecases/comprar_accesorio.dart';
 import '../../domain/usecases/guardar_jugador.dart';
 import '../../domain/usecases/registrar_resultado.dart';
 import 'package:alojario/core/error/app_exception.dart';
+
+typedef PartidaPendiente = ({String id, String titulo, String marca});
 
 /// Controla el estado compartido. En modo nube ESPERA a PostgreSQL antes de
 /// actualizar la pantalla: el dispositivo no inventa saldos ni compras.
@@ -24,7 +28,7 @@ class JugadorController extends ChangeNotifier {
   AppException? get errorSincronizacion => _pendiente;
   int _operaciones = 0;
   bool get ocupado => _operaciones > 0;
-  Jugador? get jugador => _repository.obtener();
+  Jugador? get jugador => _cerrado ? null : _repository.obtener();
   int get gotitas => jugador?.gotitas ?? 0;
   int get puntosLiga => jugador?.puntosLiga ?? 0;
   int get estrellas => jugador?.estrellas ?? 0;
@@ -35,12 +39,12 @@ class JugadorController extends ChangeNotifier {
   int nivelActual(JuegoNivel juego) =>
       juego.siguiente(jugador?.retosCompletados ?? const []);
   bool desbloqueado(JuegoNivel juego, int nivel) =>
-      completo(juego.actividad(nivel)) || nivel <= nivelActual(juego);
+      juego.disponible(nivel, jugador?.retosCompletados ?? const []);
   int premioDisponible(JuegoNivel juego, int nivel) {
     final id = juego.actividad(nivel);
     return completo(id) || (jugador?.cobro(id) ?? false)
         ? 0
-        : juego.premio(nivel);
+        : catalogo.premio(id);
   }
 
   Future<Map<String, dynamic>?> cargarProgresoJuego(String juego) => _ejecutar(
@@ -59,15 +63,39 @@ class JugadorController extends ChangeNotifier {
     );
   }
 
-  Future<void> recargar() => _ejecutar(_repository.cargar);
+  List<int> pasosMapa(String id) => jugador?.pasosMapa[id] ?? const [];
+
+  Future<void> guardarPasoMapa(String id, int paso) => _ejecutar(() async {
+    if (jugador == null) throw AppException.sesion;
+    if (completo(id) || pasosMapa(id).contains(paso)) return;
+    catalogo.validarPasos(id, [...pasosMapa(id), paso]..sort());
+    await _repository.guardarPasoMapa(id, paso);
+  }, afectaPerfil: false);
+
+  // Solo se comparte la lectura que ocupa el último puesto en la cola.
+  // Una petición posterior a una escritura debe ver el resultado de esa escritura.
+  Future<void>? _recarga;
+  bool get actualizando => _recarga != null;
+
+  Future<void> recargar() {
+    if (_cerrado) return Future.error(AppException.sesion);
+    final pendiente = _recarga;
+    if (pendiente != null) return pendiente;
+    final carga = Completer<void>();
+    _recarga = carga.future;
+    carga.complete(_ejecutar(_repository.cargar, recarga: carga.future));
+    return carga.future;
+  }
 
   // Cada operación espera a la anterior, incluso si aquella falló. El error
   // llega a quien lanzó la operación sin bloquear los siguientes reintentos.
   Future<T> _ejecutar<T>(
     Future<T> Function() accion, {
     bool afectaPerfil = true,
+    Future<void>? recarga,
   }) async {
     if (_cerrado) throw StateError('Controlador cerrado');
+    if (recarga == null) _recarga = null;
     final anterior = _cola;
     final fin = Completer<void>();
     _cola = fin.future;
@@ -75,13 +103,16 @@ class JugadorController extends ChangeNotifier {
     if (afectaPerfil) notifyListeners();
     try {
       if (anterior != null) await anterior;
+      if (_cerrado) throw AppException.sesion;
       final resultado = await accion();
+      if (_cerrado) throw AppException.sesion;
       if (afectaPerfil) _pendiente = null;
       return resultado;
     } on AppException catch (error) {
       if (afectaPerfil && conectadoANube) _pendiente = error;
       rethrow;
     } finally {
+      if (recarga != null && identical(_recarga, recarga)) _recarga = null;
       _operaciones--;
       if (_cola == fin.future) _cola = null;
       fin.complete();
@@ -92,6 +123,7 @@ class JugadorController extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
+    _recarga = null;
     super.dispose();
   }
 
@@ -106,6 +138,51 @@ class JugadorController extends ChangeNotifier {
     GuardarJugador.validarMascota(personaje);
     await _ejecutar(() => _repository.actualizarMascota(personaje));
   }
+
+  Future<void> cambiarApodo(String nombre) {
+    final anterior = jugador?.nombre;
+    return _ejecutar(() async {
+      if (anterior == null) throw AppException.sesion;
+      if (!GuardarJugador.apodoValido(nombre)) {
+        throw ArgumentError('Apodo inválido');
+      }
+      if (nombre.trim() != anterior) {
+        await _repository.cambiarApodo(anterior, nombre.trim());
+      }
+    });
+  }
+
+  Map<String, String> get _titulosPartidas => {
+    for (final juego in JuegoNivel.values)
+      for (int n = 1; n <= ProgressionNiveles.maximo; n++)
+        juego.actividad(n): '${juego.titulo} · Nivel $n',
+    'trivia_clasica': 'Trivia clásica',
+    'viaje_pasado': 'Viaje al pasado',
+    'reto_descubre': '¡Toca y descubre!',
+    'reto_recoge': '¡Rescata el río!',
+    'reto_album': 'Álbum natural',
+    for (final barrio in catalogo.barrios)
+      'historia_${barrio.id}': 'Historia de ${barrio.nombre}',
+  };
+
+  Future<List<PartidaPendiente>> partidasPendientes() => _ejecutar(() async {
+    if (jugador == null) throw AppException.sesion;
+    final marcas = await _repository.partidasPendientes();
+    return [
+      for (final entrada in _titulosPartidas.entries)
+        if (marcas.containsKey(entrada.key))
+          (id: entrada.key, titulo: entrada.value, marca: marcas[entrada.key]!),
+    ];
+  }, afectaPerfil: false);
+
+  Future<void> descartarPartida(PartidaPendiente partida) =>
+      _ejecutar(() async {
+        if (jugador == null) throw AppException.sesion;
+        if (!_titulosPartidas.containsKey(partida.id)) {
+          throw AppException.cambioPendiente;
+        }
+        await _repository.descartarPartida(partida.id, partida.marca);
+      });
 
   Future<bool> otorgar({
     required String actividad,
@@ -126,15 +203,13 @@ class JugadorController extends ChangeNotifier {
       throw StateError('Completa primero el nivel anterior.');
     }
     if (juego == JuegoNivel.trivia
-        ? puntaje == null ||
-              puntaje < 2 ||
-              puntaje > const [5, 6, 7, 8, 10][nivel - 1]
+        ? !ReglasTrivia.aprobada(nivel, puntaje)
         : puntaje != null) {
       throw ArgumentError('Puntaje inválido para esta actividad.');
     }
     return _registrarReto(
       juego.actividad(nivel),
-      juego.premio(nivel),
+      conectadoANube ? 0 : juego.premio(nivel),
       puntaje: puntaje,
     );
   }
@@ -146,7 +221,7 @@ class JugadorController extends ChangeNotifier {
     if (reto == RetoSector.mision && !sectorCompleto) {
       throw StateError('Completa los cuatro retos de La Tebaida.');
     }
-    return _registrarReto(reto.id, reto.premio);
+    return _registrarReto(reto.id, conectadoANube ? 0 : reto.premio);
   }
 
   // Compatibilidad con los retos del mapa y clientes anteriores.
@@ -188,14 +263,23 @@ class JugadorController extends ChangeNotifier {
   Future<bool> completarMision() async =>
       (await completarNivel(JuegoNivel.limpieza, 1)).premio > 0;
 
-  Future<ResultadoCompra> comprar(String id) =>
-      _ejecutar(() => _repository.comprarAccesorio(id));
+  Future<ResultadoCompra> comprar(String id, {int? precio}) =>
+      _ejecutar(() => _repository.comprarAccesorio(id, precio: precio));
 
   Future<bool> equipar(String id) =>
       _ejecutar(() => _repository.equiparAccesorio(id));
 
+  Future<bool> quitar(String id) =>
+      _ejecutar(() => _repository.quitarAccesorio(id));
+
+  Catalogo get catalogo => _repository.catalogo;
+  Future<Liga> consultarLiga() =>
+      _ejecutar(_repository.consultarLiga, afectaPerfil: false);
+
   String? get nombreAccesorio {
     final id = accesorioEquipado;
-    return id == null ? null : CatalogoAccesorios.porId(id)?.nombre;
+    return id == null
+        ? null
+        : catalogo.accesorios.where((a) => a.id == id).firstOrNull?.nombre;
   }
 }

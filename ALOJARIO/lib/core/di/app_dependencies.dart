@@ -1,5 +1,11 @@
+import 'package:alojario/features/catalogo/domain/catalogo.dart';
+import 'package:flutter/foundation.dart';
+import 'package:alojario/features/explorar/domain/entities/barrio.dart';
+import '../config/configuracion_juego.dart';
+
 import 'package:alojario/core/error/app_exception.dart';
 import 'package:alojario/core/network/network_config.dart';
+import 'package:alojario/core/network/sesion_juego.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:alojario/features/jugador/data/datasources/jugador_memory_datasource.dart';
 import 'package:alojario/features/jugador/data/datasources/supabase_jugador_datasource.dart';
@@ -14,59 +20,47 @@ import 'package:alojario/features/trivia/domain/usecases/obtener_preguntas.dart'
 /// El arranque de la app exige un modo configurado explícitamente.
 class AppDependencies {
   AppDependencies._();
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabasePublicKey = String.fromEnvironment(
-    'SUPABASE_PUBLISHABLE_KEY',
-  );
-  static bool get usarSupabase =>
-      supabaseUrl.isNotEmpty && supabasePublicKey.isNotEmpty;
-  static const demoPermitida = bool.fromEnvironment('ALOJARIO_DEMO');
+  static bool get usarSupabase => ConfiguracionJuego.usarSupabase;
   static Future<Supabase>? _sdk;
   static SupabaseJugadorDataSource? _datos;
   static Future<void>? _iniciando;
   static JugadorController? _control;
+  static final sesion = SesionJuego(() {
+    _datos = null;
+    _control?.dispose();
+    _control = null;
+    _iniciando = null;
+  });
   static JugadorController get jugadorController =>
       _control ?? (throw StateError('Falta inicializar el perfil.'));
 
-  static final obtenerPreguntas = ObtenerPreguntas(
-    PreguntasRepositoryImpl(PreguntasLocalDataSource()),
+  static Catalogo get catalogo => jugadorController.catalogo;
+  static Future<Uint8List> descargarFoto(Barrio barrio) async {
+    final datos = _datos;
+    if (datos == null) throw AppException.sesion;
+    return NetworkConfig.esperar(datos.descargarFoto(barrio));
+  }
+
+  static ObtenerPreguntas get obtenerPreguntas => ObtenerPreguntas(
+    PreguntasRepositoryImpl(PreguntasLocalDataSource(catalogo.clasica)),
   );
 
   static Future<void> iniciarAplicacion() async {
     if (_control != null) return;
-    validarConfiguracion(
-      url: supabaseUrl,
-      clave: supabasePublicKey,
-      demo: demoPermitida,
+    ConfiguracionJuego.validar(
+      url: ConfiguracionJuego.supabaseUrl,
+      clave: ConfiguracionJuego.supabasePublicKey,
+      demo: ConfiguracionJuego.demoPermitida,
     );
     await inicializar();
-  }
-
-  static void validarConfiguracion({
-    required String url,
-    required String clave,
-    required bool demo,
-  }) {
-    if (demo && url.isEmpty && clave.isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (demo ||
-        uri == null ||
-        !uri.hasAuthority ||
-        uri.host.isEmpty ||
-        !(uri.scheme == 'https' ||
-            (uri.scheme == 'http' &&
-                ['localhost', '127.0.0.1'].contains(uri.host))) ||
-        clave.trim().isEmpty ||
-        clave.startsWith('sb_secret_')) {
-      throw AppException.configuracion;
-    }
   }
 
   static Future<Supabase> _abrirSdk() async {
     try {
       return await Supabase.initialize(
-        url: supabaseUrl,
-        publishableKey: supabasePublicKey,
+        url: ConfiguracionJuego.supabaseUrl,
+        publishableKey: ConfiguracionJuego.supabasePublicKey,
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
       );
     } catch (_) {
       _sdk = null;
@@ -74,22 +68,31 @@ class AppDependencies {
     }
   }
 
-  static Future<void> inicializar() =>
-      _iniciando ??= _crearControl().whenComplete(() => _iniciando = null);
+  static Future<void> inicializar() {
+    final acceso = sesion.generacion;
+    return _iniciando ??= _crearControl(acceso).whenComplete(() {
+      if (acceso == sesion.generacion) _iniciando = null;
+    });
+  }
 
-  static Future<void> _crearControl() async {
+  static Future<void> _crearControl(int acceso) async {
     final JugadorController nuevo;
     if (usarSupabase) {
       final sdk = await NetworkConfig.esperar(_sdk ??= _abrirSdk());
-      _datos ??= SupabaseJugadorDataSource(sdk.client);
+      sesion.observar(sdk.client.auth);
+      await sesion.preparar();
+      sesion.usuario(acceso);
+      _datos ??= SupabaseJugadorDataSource(sdk.client, sesion);
       nuevo = JugadorController(SupabaseJugadorRepository(_datos!));
     } else {
+      if (kReleaseMode) throw AppException.configuracion;
       nuevo = JugadorController(
         JugadorRepositoryImpl(JugadorMemoryDataSource()),
       );
     }
     try {
       await nuevo.recargar();
+      if (usarSupabase) sesion.usuario(acceso);
     } catch (_) {
       nuevo.dispose();
       rethrow;

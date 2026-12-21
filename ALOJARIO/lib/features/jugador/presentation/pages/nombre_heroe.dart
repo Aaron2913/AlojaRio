@@ -1,3 +1,5 @@
+import 'package:alojario/core/navigation/navegacion.dart';
+import 'package:alojario/core/navigation/salida_protegida.dart';
 import 'package:alojario/features/jugador/domain/usecases/guardar_jugador.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -14,6 +16,7 @@ class NombreHeroe extends StatefulWidget {
 class _NombreHeroeState extends State<NombreHeroe> {
   final TextEditingController _nombreController = TextEditingController();
   String nombre = '';
+  bool _mostrarError = false;
 
   @override
   void dispose() {
@@ -32,28 +35,33 @@ class _NombreHeroeState extends State<NombreHeroe> {
   void _continuar() {
     final nuevoNombre = _nombreController.text.trim();
     if (!GuardarJugador.apodoValido(nuevoNombre)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Elige un apodo de 1 a 24 caracteres.')),
-      );
+      setState(() => _mostrarError = true);
       return;
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ElegirPersonaje(nombre: nuevoNombre)),
-    );
+    FocusScope.of(context).unfocus();
+    abrirPagina<void>(context, ElegirPersonaje(nombre: nuevoNombre));
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SalidaProtegida(
+    aviso: nombre.trim().isEmpty
+        ? null
+        : 'Si vuelves a la bienvenida, se perderá el apodo que escribiste.',
+    child: _formulario(context),
+  );
+
+  Widget _formulario(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.crema,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: SizedBox(
-              height: constraints.maxHeight < 770 ? 770 : constraints.maxHeight,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -77,7 +85,7 @@ class _NombreHeroeState extends State<NombreHeroe> {
                         children: [
                           IconButton(
                             key: const Key('regresar_desde_nombre'),
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: () => Navigator.maybePop(context),
                             icon: const Icon(
                               Icons.arrow_back_ios_new_rounded,
                               color: AppColors.azulOscuro,
@@ -85,8 +93,13 @@ class _NombreHeroeState extends State<NombreHeroe> {
                             ),
                             tooltip: 'Regresar',
                           ),
-                          const Spacer(),
-                          _paso('PASO 1 DE 2'),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: _paso('PASO 1 DE 2'),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -166,6 +179,7 @@ class _NombreHeroeState extends State<NombreHeroe> {
                         textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _continuar(),
+                        scrollPadding: const EdgeInsets.only(bottom: 80),
                         onChanged: (texto) => setState(() => nombre = texto),
                         style: const TextStyle(
                           color: AppColors.texto,
@@ -173,7 +187,12 @@ class _NombreHeroeState extends State<NombreHeroe> {
                           fontWeight: FontWeight.w700,
                         ),
                         decoration: InputDecoration(
-                          counterText: '',
+                          labelText: 'Apodo',
+                          errorText:
+                              _mostrarError &&
+                                  !GuardarJugador.apodoValido(nombre.trim())
+                              ? 'Elige un apodo de 1 a 24 caracteres.'
+                              : null,
                           hintText: 'Tu apodo...',
                           hintStyle: const TextStyle(
                             color: AppColors.azulOscuro,
@@ -207,7 +226,7 @@ class _NombreHeroeState extends State<NombreHeroe> {
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(21),
                             borderSide: const BorderSide(
-                              color: AppColors.azulRio,
+                              color: AppColors.azulOscuro,
                               width: 2,
                             ),
                           ),
@@ -225,36 +244,36 @@ class _NombreHeroeState extends State<NombreHeroe> {
                         ),
                       ),
                       const SizedBox(height: 13),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _chipSugerencia(
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: [
+                            _chipSugerencia(
                               '⚡ SÚPER MATEO',
                               AppColors.recompensa,
                               () => _sugerir('Súper Mateo'),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: _chipSugerencia(
+                            _chipSugerencia(
                               '💧 VALEN RÍO',
                               AppColors.naturaleza,
                               () => _sugerir('Valen Río'),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const Spacer(),
-                      const SizedBox(height: 34),
+                      const SizedBox(height: 24),
                       SizedBox(
                         width: double.infinity,
-                        height: 58,
                         child: ElevatedButton(
                           key: const Key('siguiente_nombre'),
                           onPressed: _continuar,
                           style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(48, 56),
                             backgroundColor: AppColors.azulRio,
-                            foregroundColor: Colors.white,
+                            foregroundColor: AppColors.texto,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(23),
@@ -304,9 +323,11 @@ class _NombreHeroeState extends State<NombreHeroe> {
         child: InkWell(
           onTap: accion,
           borderRadius: BorderRadius.circular(26),
-          child: SizedBox(
-            height: 50,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 50),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: Center(
+              widthFactor: 1,
               child: Text(
                 texto,
                 textAlign: TextAlign.center,

@@ -1,3 +1,4 @@
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/features/jugador/presentation/pages/nombre_heroe.dart';
@@ -21,7 +22,7 @@ class Bienvenida extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 38,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.azulRio,
+                    color: AppColors.azulOscuro,
                   ),
                 ),
 
@@ -82,10 +83,7 @@ class Bienvenida extends StatelessWidget {
 
                 ElevatedButton(
                   onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => NombreHeroe()),
-                    );
+                    abrirPagina<void>(context, NombreHeroe());
                   },
                   child: Text('¡COMENZAR AVENTURA!'),
                 ),

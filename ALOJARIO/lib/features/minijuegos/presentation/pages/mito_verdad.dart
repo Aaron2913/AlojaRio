@@ -60,235 +60,6 @@ class MitoVerdadPage extends StatefulWidget {
 class _MitoVerdadPageState extends State<MitoVerdadPage>
     with PartidaConAvance<MitoVerdadPage> {
   late final List<(String, bool, String, IconData)> preguntas;
-  static const _nivel1 = <(String, bool, String, IconData)>[
-    (
-      '¿Los árboles ayudan a cuidar el río?',
-      true,
-      'Sus raíces mantienen el suelo firme y ayudan a proteger la ribera.',
-      Icons.park_rounded,
-    ),
-    (
-      '¿Es bueno arrojar botellas al agua?',
-      false,
-      'Las botellas contaminan y pueden hacer daño a los animales.',
-      Icons.water_drop_outlined,
-    ),
-    (
-      '¿Los peces necesitan agua limpia?',
-      true,
-      'El agua limpia permite que los seres vivos estén más sanos.',
-      Icons.set_meal_rounded,
-    ),
-    (
-      '¿El río se cuida solamente una vez al año?',
-      false,
-      '¡Lo cuidamos todos los días con pequeñas acciones!',
-      Icons.calendar_today_rounded,
-    ),
-    (
-      '¿Separar los residuos ayuda al ambiente?',
-      true,
-      '¡Sí! Separarlos facilita su recuperación y reciclaje.',
-      Icons.recycling_rounded,
-    ),
-  ];
-  static const _niveles = <int, List<(String, bool, String, IconData)>>{
-    1: _nivel1,
-    2: [
-      (
-        '¿Los árboles protegen las orillas?',
-        true,
-        'Sus raíces mantienen el suelo.',
-        Icons.park,
-      ),
-      (
-        '¿Cerrar el grifo ahorra agua?',
-        true,
-        'Sí, cada acción evita desperdicio.',
-        Icons.water_drop,
-      ),
-      (
-        '¿La basura mejora el río?',
-        false,
-        'Contamina el agua y daña animales.',
-        Icons.delete,
-      ),
-      (
-        '¿Reciclar una botella ayuda?',
-        true,
-        'Permite crear nuevos objetos.',
-        Icons.recycling,
-      ),
-      (
-        '¿Los peces viven bien con aceite?',
-        false,
-        'Los aceites impiden respirar mejor.',
-        Icons.set_meal,
-      ),
-      (
-        '¿Plantamos sin dañar el suelo?',
-        true,
-        'Protegemos vegetación y hábitat.',
-        Icons.eco,
-      ),
-    ],
-    3: [
-      (
-        '¿Una cuenca recoge varios cauces?',
-        true,
-        'Drena el agua hacia ríos principales.',
-        Icons.waves,
-      ),
-      (
-        '¿El Malacatos forma parte de Loja?',
-        true,
-        'Es un río importante de nuestra provincia.',
-        Icons.map,
-      ),
-      (
-        '¿Toda basura puede ir al mismo tacho?',
-        false,
-        'La separación facilita el reciclaje.',
-        Icons.recycling,
-      ),
-      (
-        '¿La biodiversidad incluye plantas y animales?',
-        true,
-        'Incluye genes, especies y ecosistemas.',
-        Icons.pets,
-      ),
-      (
-        '¿Las raíces pueden evitar erosión?',
-        true,
-        'Sujetan el suelo de las riberas.',
-        Icons.grass,
-      ),
-      (
-        '¿Contaminar es cuidar el río?',
-        false,
-        'Los residuos y químicos dañan su vida.',
-        Icons.warning,
-      ),
-      (
-        '¿Ahorrar agua protege a todos?',
-        true,
-        'Preserva recursos para el futuro.',
-        Icons.water,
-      ),
-    ],
-    4: [
-      (
-        '¿Los fertilizantes pueden contaminar la cuenca?',
-        true,
-        'Llegan al agua con la lluvia.',
-        Icons.science,
-      ),
-      (
-        '¿Observar animales es mejor que atraparlos?',
-        true,
-        'Conservamos sin alterar sus hogares.',
-        Icons.pets,
-      ),
-      (
-        '¿Una ribera forestada reduce sedimentos?',
-        true,
-        'La vegetación filtra y fija el suelo.',
-        Icons.forest,
-      ),
-      (
-        '¿El plástico se degrada en pocas horas?',
-        false,
-        'Puede tardar muchos años.',
-        Icons.recycling,
-      ),
-      (
-        '¿El consumo responsable incluye reparar fugas?',
-        true,
-        'Evita pérdidas continuas de agua.',
-        Icons.build,
-      ),
-      (
-        '¿El aceite usado puede ir al alcantarillado?',
-        false,
-        'Debe llevarse a un punto especializado.',
-        Icons.warning,
-      ),
-      (
-        '¿Una acción individual no afecta al río?',
-        false,
-        'Muchas acciones pequeñas generan cambios grandes.',
-        Icons.groups,
-      ),
-      (
-        '¿La educación ambiental ayuda a prevenir daños?',
-        true,
-        'Permite tomar decisiones informadas.',
-        Icons.school,
-      ),
-    ],
-    5: [
-      (
-        '¿La restauración ribereña recupera funciones ecológicas?',
-        true,
-        'Favorece suelo, hábitat y calidad del agua.',
-        Icons.forest,
-      ),
-      (
-        '¿La contaminación puntual tiene una fuente identificable?',
-        true,
-        'Puede originarse en una descarga concreta.',
-        Icons.place,
-      ),
-      (
-        '¿Toda capa vegetal es igualmente útil para la ribera?',
-        false,
-        'La vegetación nativa ofrece mejor equilibrio.',
-        Icons.eco,
-      ),
-      (
-        '¿La biodiversidad puede indicar salud ambiental?',
-        true,
-        'La variedad refleja condiciones del ecosistema.',
-        Icons.pets,
-      ),
-      (
-        '¿La economía circular evita fabricar desde cero?',
-        true,
-        'Reutiliza y recicla materiales existentes.',
-        Icons.loop,
-      ),
-      (
-        '¿Los microplásticos pueden ingresar a la cadena alimenticia?',
-        true,
-        'Afectan organismos y ecosistemas.',
-        Icons.science,
-      ),
-      (
-        '¿Conservar una cuenca es tarea exclusiva del municipio?',
-        false,
-        'Requiere comunidad, instituciones y empresas.',
-        Icons.groups,
-      ),
-      (
-        '¿El monitoreo permite comparar cambios?',
-        true,
-        'Ayuda a evaluar acciones de prevención.',
-        Icons.analytics,
-      ),
-      (
-        '¿Reducir, reutilizar y reciclar tienen el mismo impacto?',
-        false,
-        'Reducir evita generar el residuo.',
-        Icons.recycling,
-      ),
-      (
-        '¿Los ríos pueden recuperarse con acciones sostenidas?',
-        true,
-        'La restauración y prevención producen mejoras.',
-        Icons.water,
-      ),
-    ],
-  };
 
   int indice = 0;
   bool? _respuestaElegida;
@@ -300,7 +71,7 @@ class _MitoVerdadPageState extends State<MitoVerdadPage>
   @override
   void initState() {
     super.initState();
-    preguntas = _niveles[widget.nivel.clamp(1, 5)]!;
+    preguntas = AppDependencies.catalogo.mitos[widget.nivel - 1];
     iniciarAvance(JuegoNivel.mito, widget.nivel, (estado) {
       final n = estado['pregunta'];
       if (n is int && n >= 0 && n < preguntas.length) indice = n;
@@ -403,8 +174,10 @@ class _MitoVerdadPageState extends State<MitoVerdadPage>
               : 'Lee con atención y elige lo que creas correcto.',
         ),
         const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          runSpacing: 6,
           children: [
             Text(
               'PREGUNTA ${indice + 1} DE ${preguntas.length}',

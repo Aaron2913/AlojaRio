@@ -1,0 +1,15 @@
+Map<String, dynamic> perfilDePrueba({int saldo = 10}) => {
+  'display_name': 'Mar',
+  'mascot': 'Goti',
+  'last_score': -1,
+  'best_score': -1,
+  'mission_completed': false,
+  'drop_balance': saldo,
+  'league_points': saldo,
+  'stars': 0,
+  'equipped_accessory': null,
+  'equipped_back': null,
+  'activities': <Map<String, dynamic>>[],
+  'inventory': <Map<String, dynamic>>[],
+  'exploration': <String, dynamic>{},
+};

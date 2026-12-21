@@ -16,23 +16,6 @@ class ClasificaResiduosPage extends StatefulWidget {
 
 class _ClasificaResiduosPageState extends State<ClasificaResiduosPage>
     with PartidaConAvance<ClasificaResiduosPage> {
-  static const todosObjetos = <(String, int, IconData)>[
-    ('BOTELLA DE PLÁSTICO', 1, Icons.water_drop),
-    ('HOJA DE CUADERNO', 0, Icons.description_outlined),
-    ('CÁSCARA DE BANANA', 2, Icons.eco),
-    ('ENVASE PLÁSTICO', 1, Icons.takeout_dining),
-    ('PERIÓDICO', 0, Icons.newspaper),
-    ('CORTEZA', 2, Icons.park),
-    ('FRASCO DE PLÁSTICO', 1, Icons.inventory_2),
-    ('CARTÓN', 0, Icons.inventory),
-    ('HUESO DE FRUTA', 2, Icons.eco),
-    ('VASO DE PLÁSTICO', 1, Icons.local_drink),
-    ('SOBRE USADO', 0, Icons.mail),
-    ('CÁSCARA DE NARANJA', 2, Icons.cleaning_services),
-    ('BOLSA PLÁSTICA', 1, Icons.shopping_bag),
-    ('TAPAS PLÁSTICAS', 1, Icons.circle),
-    ('RESTOS DE VERDURA', 2, Icons.grass),
-  ];
   late final List<(String, int, IconData)> objetos;
   static const colores = [
     Color(0xFF8EDEFF),
@@ -49,7 +32,7 @@ class _ClasificaResiduosPageState extends State<ClasificaResiduosPage>
   void initState() {
     super.initState();
     final cantidad = [0, 6, 8, 10, 12, 15][widget.nivel.clamp(1, 5)];
-    objetos = todosObjetos.take(cantidad).toList();
+    objetos = AppDependencies.catalogo.clasifica.take(cantidad).toList();
     iniciarAvance(JuegoNivel.clasificacion, widget.nivel, (estado) {
       final n = estado['clasificados'];
       if (n is int && n >= 0 && n <= objetos.length) {

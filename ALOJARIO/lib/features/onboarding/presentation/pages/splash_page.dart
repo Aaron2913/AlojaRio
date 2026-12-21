@@ -1,10 +1,12 @@
-import 'package:alojario/core/error/app_exception.dart';
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:alojario/core/widgets/estado_contenido.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/widgets/gradient_background.dart';
 import 'bienvenida.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
+import 'package:alojario/core/network/sesion_juego.dart';
 import 'package:alojario/features/inicio/presentation/pages/inicio.dart';
 
 /// Splash Flutter animado, posterior al splash nativo Android/iOS.
@@ -22,7 +24,8 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<double> _flotar;
   Timer? _timer;
   bool _listo = false;
-  String? _error;
+  Object? _error;
+  bool _preparando = false;
 
   @override
   void initState() {
@@ -30,7 +33,7 @@ class _SplashPageState extends State<SplashPage>
     _animation = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
+    );
     _flotar = Tween<double>(
       begin: -8,
       end: 8,
@@ -42,6 +45,8 @@ class _SplashPageState extends State<SplashPage>
   }
 
   Future<void> _preparar() async {
+    if (_preparando) return;
+    _preparando = true;
     if (_error != null) setState(() => _error = null);
     try {
       await widget.inicializar();
@@ -50,30 +55,35 @@ class _SplashPageState extends State<SplashPage>
       if (!_timer!.isActive) _irABienvenida();
     } catch (error) {
       if (!mounted) return;
-      setState(
-        () => _error = AppException.mensaje(
-          error,
-          'No pudimos preparar tu aventura. Inténtalo otra vez.',
-        ),
-      );
+      setState(() => _error = error);
+    } finally {
+      _preparando = false;
     }
   }
 
   void _irABienvenida() {
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 550),
-        pageBuilder: (context, animation, secondaryAnimation) {
-          final j = AppDependencies.jugadorController.jugador;
-          return j == null
-              ? const Bienvenida()
-              : Inicio(nombre: j.nombre, personaje: j.personaje);
-        },
-        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
+    if (!mounted || AppDependencies.sesion.value != EstadoAcceso.abierto) {
+      return;
+    }
+    final j = AppDependencies.jugadorController.jugador;
+    reemplazarPagina(
+      context,
+      j == null
+          ? const Bienvenida()
+          : Inicio(nombre: j.nombre, personaje: j.personaje),
+      fundido: true,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _animation.stop();
+      _animation.value = 0;
+    } else if (!_animation.isAnimating) {
+      _animation.repeat(reverse: true);
+    }
   }
 
   @override
@@ -130,16 +140,9 @@ class _SplashPageState extends State<SplashPage>
                 ),
                 const SizedBox(height: 32),
                 if (_error != null) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.azulOscuro,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  EstadoContenido.fallo(
+                    _error,
+                    'No pudimos preparar tu aventura. Inténtalo otra vez.',
                   ),
                   const SizedBox(height: 14),
                   FilledButton.icon(

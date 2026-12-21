@@ -37,32 +37,9 @@ class _MemoriaParejasPageState extends State<MemoriaParejasPage>
   @override
   void initState() {
     super.initState();
-    const bancos = <_Carta>[
-      _Carta('RÍO', 0, Icons.water),
-      _Carta('AGUA', 0, Icons.water_drop),
-      _Carta('PEZ', 1, Icons.set_meal),
-      _Carta('ALETAS', 1, Icons.pets),
-      _Carta('ÁRBOL', 2, Icons.park),
-      _Carta('RAÍCES', 2, Icons.grass),
-      _Carta('BASURA', 3, Icons.delete),
-      _Carta('TACHO', 3, Icons.recycling),
-      _Carta('RANA', 4, Icons.pest_control),
-      _Carta('HUMEDAL', 4, Icons.waves),
-      _Carta('PLANTA', 5, Icons.eco),
-      _Carta('OXÍGENO', 5, Icons.air),
-      _Carta('BOTELLA', 6, Icons.local_drink),
-      _Carta('PLÁSTICO', 6, Icons.recycling),
-      _Carta('GOTA', 7, Icons.water_drop),
-      _Carta('CAUCE', 7, Icons.water),
-      _Carta('AVE', 8, Icons.flutter_dash),
-      _Carta('NIDO', 8, Icons.home),
-      _Carta('LIMPIO', 9, Icons.clean_hands),
-      _Carta('SIN BASURA', 9, Icons.waves),
-      _Carta('BOSQUE', 10, Icons.forest),
-      _Carta('SUELO', 10, Icons.landscape),
-      _Carta('RECICLA', 11, Icons.recycling),
-      _Carta('SEPARA', 11, Icons.category),
-    ];
+    final bancos = AppDependencies.catalogo.cartas.map(
+      (c) => _Carta(c.$1, c.$2, c.$3),
+    );
     final parejas = 2 + 2 * widget.nivel.clamp(1, 5);
     cartas = <_Carta>[for (final carta in bancos.take(parejas * 2)) carta]
       ..shuffle(math.Random());

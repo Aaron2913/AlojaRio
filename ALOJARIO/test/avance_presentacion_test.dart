@@ -54,6 +54,8 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: TabMapa(
+            control: AppDependencies.jugadorController,
+            abrirBuscador: () {},
             abrirMapa: () {},
             abrirExplorar: () {},
             abrirZonas: () {},

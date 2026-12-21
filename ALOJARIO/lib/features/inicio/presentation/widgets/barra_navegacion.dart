@@ -1,27 +1,14 @@
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
-import 'package:alojario/core/di/app_dependencies.dart';
-import 'package:alojario/features/inicio/presentation/pages/inicio.dart';
 
-Widget barraNavegacionRaiz(BuildContext context, {required int seleccionado}) {
-  return BarraNavegacion(
-    seleccionado: seleccionado,
-    onSeleccionar: (indice) {
-      final jugador = AppDependencies.jugadorController.jugador;
-      if (jugador == null) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => Inicio(
-            nombre: jugador.nombre,
-            personaje: jugador.personaje,
-            pestanaInicial: indice,
-          ),
-        ),
-        (_) => false,
-      );
-    },
-  );
-}
+Widget barraNavegacionRaiz(BuildContext context, {required int seleccionado}) =>
+    Builder(
+      builder: (context) => BarraNavegacion(
+        seleccionado: seleccionado,
+        onSeleccionar: (indice) => PestanasInicio.volver(context, indice),
+      ),
+    );
 
 /// Navegación inferior de 4 destinos, según el frame 04 de Figma.
 class BarraNavegacion extends StatelessWidget {
@@ -48,60 +35,68 @@ class BarraNavegacion extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 72,
-          child: Row(
-            children: List.generate(items.length, (indice) {
-              final activo = indice == seleccionado;
-              return Expanded(
-                child: Semantics(
-                  selected: activo,
-                  button: true,
-                  label: 'Pestaña ${items[indice].texto}',
-                  child: InkWell(
-                    key: Key('nav_${items[indice].texto.toLowerCase()}'),
-                    onTap: () => onSeleccionar(indice),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 230),
-                          curve: Curves.easeInOut,
-                          width: 58,
-                          height: 39,
-                          decoration: BoxDecoration(
-                            color: activo
-                                ? AppColors.fondo
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72, maxWidth: 760),
+            child: Row(
+              children: List.generate(items.length, (indice) {
+                final activo = indice == seleccionado;
+                return Expanded(
+                  child: Semantics(
+                    selected: activo,
+                    button: true,
+                    label: 'Pestaña ${items[indice].texto}',
+                    child: InkWell(
+                      key: Key('nav_${items[indice].texto.toLowerCase()}'),
+                      onTap: () => onSeleccionar(indice),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 230),
+                            curve: Curves.easeInOut,
+                            width: 58,
+                            height: 39,
+                            decoration: BoxDecoration(
+                              color: activo
+                                  ? AppColors.fondo
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              items[indice].icono,
+                              color: activo
+                                  ? AppColors.azulOscuro
+                                  : AppColors.texto,
+                              size: 24,
+                            ),
                           ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            items[indice].icono,
-                            color: activo
-                                ? AppColors.azulOscuro
-                                : AppColors.texto,
-                            size: 24,
+                          ExcludeSemantics(
+                            child: Text(
+                              items[indice].texto,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: activo
+                                    ? AppColors.azulOscuro
+                                    : AppColors.texto,
+                                fontSize: 12,
+                                fontWeight: activo
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                              ),
+                            ),
                           ),
-                        ),
-                        Text(
-                          items[indice].texto,
-                          style: TextStyle(
-                            color: activo
-                                ? AppColors.azulOscuro
-                                : AppColors.texto,
-                            fontSize: 11,
-                            fontWeight: activo
-                                ? FontWeight.w900
-                                : FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                          const SizedBox(height: 5),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
       ),

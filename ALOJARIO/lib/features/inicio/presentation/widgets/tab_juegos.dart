@@ -1,3 +1,4 @@
+import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
@@ -5,17 +6,21 @@ import 'cabecera_aventura.dart';
 
 /// Frame 19. Arcade navegable: todos los minijuegos enlazados.
 class TabJuegos extends StatelessWidget {
+  final JugadorController control;
   const TabJuegos({
+    required this.control,
     super.key,
     required this.abrirJuego,
     this.abrirNivel,
     this.completadas = const [],
     this.cobradas = const [],
+    this.recordsTrivia = const {},
   });
   final ValueChanged<String> abrirJuego;
   final void Function(JuegoNivel, int)? abrirNivel;
 
   Future<void> _elegir(BuildContext context, JuegoNivel juego) async {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     final elegido = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
@@ -45,8 +50,9 @@ class TabJuegos extends StatelessWidget {
   Widget _fila(BuildContext context, JuegoNivel juego, int n) {
     final id = juego.actividad(n);
     final completo = completadas.contains(id);
-    final abierto = completo || n <= juego.siguiente(completadas);
+    final abierto = juego.disponible(n, completadas);
     final cobrado = ProgressionNiveles.cobrada(id, cobradas);
+    final record = recordsTrivia[id];
     return ListTile(
       key: Key('nivel_${juego.name}_$n'),
       enabled: abierto,
@@ -62,10 +68,12 @@ class TabJuegos extends StatelessWidget {
         !abierto
             ? 'Completa el nivel anterior'
             : completo
-            ? 'Completado · Volver a jugar'
+            ? record == null
+                  ? 'Completado · Volver a jugar'
+                  : 'Récord de aciertos · $record · Volver a jugar'
             : cobrado
             ? 'Premio cobrado'
-            : '+${juego.premio(n)} gotitas',
+            : '+${control.catalogo.premio(id)} gotitas',
       ),
       onTap: abierto ? () => Navigator.pop(context, n) : null,
     );
@@ -74,6 +82,7 @@ class TabJuegos extends StatelessWidget {
   final List<String> completadas;
 
   final List<String> cobradas;
+  final Map<String, int> recordsTrivia;
   String nivel(JuegoNivel juego) =>
       'Nivel ${juego.siguiente(completadas)} de ${ProgressionNiveles.maximo}';
 
@@ -82,13 +91,15 @@ class TabJuegos extends StatelessWidget {
     final id = juego.actividad(actual);
     if (completadas.contains(id)) return 'Completado ✓';
     if (ProgressionNiveles.cobrada(id, cobradas)) return 'Premio cobrado';
-    return '+${juego.premio(actual)} 💧';
+    return '+${control.catalogo.premio(id)} 💧';
   }
 
   @override
   Widget build(BuildContext context) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
     children: [
-      const CabeceraAventura(
+      CabeceraAventura(
+        control: control,
         titulo: '¡Hora de jugar!',
         subtitulo: 'Juega, aprende y gana gotas',
       ),
@@ -109,7 +120,7 @@ class TabJuegos extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'RETO DE HOY',
+                        'CLASIFICA RESIDUOS',
                         style: TextStyle(
                           color: AppColors.recompensa,
                           fontWeight: FontWeight.w900,
@@ -259,7 +270,7 @@ class TabJuegos extends StatelessWidget {
                               ProgressionNiveles.triviaClasica,
                             )
                         ? 'Completado ✓'
-                        : '+${ProgressionNiveles.premioTriviaClasica} 💧',
+                        : '+${control.catalogo.premio(ProgressionNiveles.triviaClasica)} 💧',
                     color: AppColors.fondo,
                     onTap: () => abrirJuego('clasica'),
                   ),

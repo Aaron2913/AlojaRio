@@ -4,6 +4,7 @@ class GuardarJugador {
   const GuardarJugador(this.repository);
   final JugadorRepository repository;
   static const maximo = 24;
+  static const mascotas = {'Goti', 'Tuga', 'Coli'};
 
   static bool apodoValido(String nombre) {
     final limpio = nombre.trim();
@@ -13,7 +14,7 @@ class GuardarJugador {
   }
 
   static void validarMascota(String personaje) {
-    if (!const {'Goti', 'Tuga', 'Coli'}.contains(personaje)) {
+    if (!mascotas.contains(personaje)) {
       throw ArgumentError('Compañero no válido');
     }
   }

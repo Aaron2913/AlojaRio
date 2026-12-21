@@ -15,34 +15,16 @@ class Trivia extends StatefulWidget {
 }
 
 class _TriviaState extends State<Trivia> with PartidaConAvance<Trivia> {
-  final _respuestas = <int>[];
   late final TriviaController controller;
   bool _verPista = false;
-  static const pistas = <String>[
-    'Piensa en una acción que quite la contaminación, no que la aumente.',
-    '¿Cómo evitas que el agua siga saliendo cuando no la usas?',
-    'Busca el lugar adecuado para depositar residuos.',
-    'Recuerda que muchas plantas y animales necesitan los ríos.',
-    'Cuando te cepillas, ¿necesitas el grifo abierto todo el tiempo?',
-  ];
+  final pistas = AppDependencies.catalogo.pistas;
 
   @override
   void initState() {
     super.initState();
     controller = TriviaController(AppDependencies.obtenerPreguntas());
     controller.addListener(_actualizar);
-    iniciarAvance(null, 1, (estado) {
-      final lista = estado['respuestas'];
-      if (lista is! List || lista.length > controller.preguntas.length) return;
-      for (final i in lista) {
-        if (i is! int || i < 0 || i >= controller.actual!.opciones.length) {
-          break;
-        }
-        _respuestas.add(i);
-        controller.responder(i);
-        controller.siguiente();
-      }
-    });
+    iniciarAvance(null, 1, controller.restaurar);
   }
 
   void _actualizar() {
@@ -58,17 +40,15 @@ class _TriviaState extends State<Trivia> with PartidaConAvance<Trivia> {
 
   void _siguiente() {
     if (!controller.respondido || controller.terminado) return;
-    _respuestas.add(controller.respuestaElegida!);
-    guardarPaso({'respuestas': _respuestas});
     setState(() => _verPista = false);
     controller.siguiente();
+    guardarPaso(controller.progreso);
   }
 
   void _reiniciar() {
     setState(() => _verPista = false);
-    _respuestas.clear();
-    guardarPaso({'respuestas': _respuestas});
     controller.reiniciar();
+    guardarPaso(controller.progreso);
   }
 
   @override
@@ -146,8 +126,10 @@ class _TriviaState extends State<Trivia> with PartidaConAvance<Trivia> {
               : '¡Piensa con calma! Si necesitas ayuda, toca PISTA.',
         ),
         const SizedBox(height: 17),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          runSpacing: 6,
           children: [
             Text(
               'PREGUNTA ${controller.preguntaActual + 1} DE ${controller.preguntas.length}',

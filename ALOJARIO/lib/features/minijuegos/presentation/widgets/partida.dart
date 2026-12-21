@@ -1,3 +1,5 @@
+import 'package:alojario/features/trivia/domain/reglas_trivia.dart';
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/error/app_exception.dart';
@@ -42,7 +44,19 @@ mixin PartidaConAvance<T extends StatefulWidget> on State<T> {
     try {
       final datos = await _control.cargarProgresoJuego(_clave);
       if (!mounted) return;
-      if (datos != null && datos['version'] == 1 && datos['nivel'] == _nivel) {
+      if (datos != null) {
+        // La primera publicación precede al campo edicion. Las publicaciones
+        // posteriores conservan el formato de partida mientras version sea 1.
+        final edicion = datos.containsKey('edicion') ? datos['edicion'] : 1;
+        if (datos['version'] != 1 ||
+            datos['nivel'] != _nivel ||
+            edicion is! int ||
+            edicion < 1 ||
+            edicion > _control.catalogo.revision) {
+          throw const AppException(
+            'Esta partida requiere otra versión del juego. Conservamos tu avance.',
+          );
+        }
         _restaurar(datos);
         _recuperada = true;
       }
@@ -65,7 +79,12 @@ mixin PartidaConAvance<T extends StatefulWidget> on State<T> {
       return;
     }
     _recuperada = false;
-    final estado = {...paso, 'nivel': _nivel, 'version': 1};
+    final estado = {
+      ...paso,
+      'nivel': _nivel,
+      'version': 1,
+      'edicion': _control.catalogo.revision,
+    };
     _pendiente = estado;
     _fallo = false;
     try {
@@ -87,6 +106,7 @@ mixin PartidaConAvance<T extends StatefulWidget> on State<T> {
     required String subtitulo,
     required List<Widget> children,
     bool terminada = false,
+    bool borrador = false,
     bool mostrarPremio = true,
   }) {
     final juego = _juego;
@@ -94,15 +114,16 @@ mixin PartidaConAvance<T extends StatefulWidget> on State<T> {
     final premio = juego == null
         ? (_control.jugador?.cobro(ProgressionNiveles.triviaClasica) == true
               ? 0
-              : ProgressionNiveles.premioTriviaClasica)
+              : _control.catalogo.premio(ProgressionNiveles.triviaClasica))
         : _control.premioDisponible(juego, _nivel);
     final detalle = juego == null
-        ? 'Clásica · 5 preguntas'
-        : 'Nivel $_nivel de 5 · ${ProgressionNiveles.dificultad(_nivel)}';
+        ? 'Clásica · ${ReglasTrivia.clasica} preguntas'
+        : 'Nivel $_nivel de ${ProgressionNiveles.maximo} · ${ProgressionNiveles.dificultad(_nivel)}';
     return SalidaPartida(
       confirmar: iniciada && !terminada,
       guardando: guardando,
       pendiente: _pendiente != null,
+      borrador: borrador,
       practica: _practica || _control.completo(_clave),
       child: AlojarioPage(
         titulo: titulo,
@@ -166,9 +187,10 @@ class SalidaPartida extends StatefulWidget {
     required this.guardando,
     this.pendiente = false,
     this.practica = false,
+    this.borrador = false,
   });
   final Widget child;
-  final bool confirmar, guardando, pendiente, practica;
+  final bool confirmar, guardando, pendiente, practica, borrador;
 
   @override
   State<SalidaPartida> createState() => _SalidaPartidaState();
@@ -177,14 +199,17 @@ class SalidaPartida extends StatefulWidget {
 class _SalidaPartidaState extends State<SalidaPartida> {
   bool _dialogo = false;
   Future<void> _salir() async {
-    if (_dialogo || widget.guardando) return;
+    if (_dialogo || widget.guardando || !rutaActiva(context)) return;
     _dialogo = true;
     final salir = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('¿Salir de la partida?'),
         content: Text(
-          widget.practica
+          widget.borrador
+              ? 'Si sales, perderás las respuestas que todavía no has comprobado.'
+              : widget.practica
               ? 'La próxima práctica empezará desde el inicio.'
               : widget.pendiente
               ? 'Falta confirmar el último avance. Si sales, podrías perderlo.'
@@ -203,7 +228,9 @@ class _SalidaPartidaState extends State<SalidaPartida> {
       ),
     );
     _dialogo = false;
-    if (mounted && salir == true && !widget.guardando) Navigator.pop(context);
+    if (mounted && salir == true && !widget.guardando && rutaActiva(context)) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -236,9 +263,7 @@ class AccionesNivel extends StatelessWidget {
           !AppDependencies.jugadorController.desbloqueado(juego, n)) {
         return;
       }
-      Navigator.of(context).pushReplacement<void, void>(
-        MaterialPageRoute(builder: (_) => crear(n)),
-      );
+      reemplazarPagina(context, crear(n));
     }
 
     return Column(

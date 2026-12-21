@@ -1,12 +1,14 @@
+import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
-import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/features/premios/domain/usecases/evaluar_medallas.dart';
 import 'cabecera_aventura.dart';
 
 /// Frame 28: medallas y acceso a tienda y liga.
 class TabPremios extends StatelessWidget {
+  final JugadorController control;
   const TabPremios({
+    required this.control,
     super.key,
     required this.mejorPuntaje,
     required this.misionCompletada,
@@ -22,7 +24,7 @@ class TabPremios extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final j = AppDependencies.jugadorController.jugador;
+    final j = control.jugador;
     final medallas = EvaluarMedallas()(
       mejorPuntaje: mejorPuntaje,
       misionCompletada: misionCompletada,
@@ -40,8 +42,10 @@ class TabPremios extends StatelessWidget {
       Icons.cleaning_services,
     ];
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
         CabeceraAventura(
+          control: control,
           titulo: '¡Hola, explorador!',
           subtitulo: '¡Mira todos tus logros!',
           personaje: j?.personaje,
@@ -82,7 +86,7 @@ class TabPremios extends StatelessWidget {
                     ),
                     if (j?.accesorioEquipado != null)
                       Text(
-                        'Accesorio equipado: ${AppDependencies.jugadorController.nombreAccesorio}',
+                        'Accesorio equipado: ${control.nombreAccesorio}',
                         style: const TextStyle(color: AppColors.texto),
                       ),
                   ],
@@ -112,7 +116,7 @@ class TabPremios extends StatelessWidget {
                     child: _FigmaMedalla(
                       'Colibrí',
                       Icons.flutter_dash,
-                      AppDependencies.jugadorController.completo('reto_album'),
+                      control.completo('reto_album'),
                     ),
                   ),
                   const SizedBox(width: 7),
@@ -128,21 +132,14 @@ class TabPremios extends StatelessWidget {
                     child: _FigmaMedalla(
                       'Tortuga',
                       Icons.pets,
-                      AppDependencies.jugadorController.completo(
-                        'mision_zona_sur',
-                      ),
+                      control.completo('mision_zona_sur'),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               AnimatedScale(
-                scale:
-                    AppDependencies.jugadorController.completo(
-                      'sauces_norte_nivel_5',
-                    )
-                    ? 1
-                    : .97,
+                scale: control.completo('sauces_norte_nivel_5') ? 1 : .97,
                 duration: const Duration(milliseconds: 500),
                 child: Card(
                   child: ListTile(
@@ -158,15 +155,10 @@ class TabPremios extends StatelessWidget {
                       'Completa las cinco estaciones de la misión de lluvia.',
                     ),
                     trailing: Icon(
-                      AppDependencies.jugadorController.completo(
-                            'sauces_norte_nivel_5',
-                          )
+                      control.completo('sauces_norte_nivel_5')
                           ? Icons.check_circle
                           : Icons.lock_outline,
-                      color:
-                          AppDependencies.jugadorController.completo(
-                            'sauces_norte_nivel_5',
-                          )
+                      color: control.completo('sauces_norte_nivel_5')
                           ? AppColors.naturaleza
                           : Colors.grey,
                     ),
@@ -273,7 +265,7 @@ class TabPremios extends StatelessWidget {
                     ),
                   ),
                   subtitle: const Text(
-                    'Consulta tus puntos y el podio demostrativo.',
+                    'Consulta tus puntos y la clasificación.',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                 ),

@@ -1,3 +1,4 @@
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:alojario/features/sauces_norte/presentation/pages/guardianes_sauces_norte.dart';
 import 'package:alojario/features/jugador/presentation/state/jugador_controller.dart';
 import 'package:alojario/core/error/app_exception.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/features/explorar/presentation/pages/explorar.dart';
+import 'package:alojario/features/explorar/presentation/pages/barrios_zona_page.dart';
 import 'package:alojario/features/explorar/presentation/pages/mapa_magico.dart';
 import 'package:alojario/features/explorar/presentation/pages/historia_zona_page.dart';
 import 'package:alojario/features/explorar/presentation/pages/aventura_pages.dart';
@@ -46,7 +48,7 @@ class Inicio extends StatefulWidget {
   State<Inicio> createState() => _InicioState();
 }
 
-class _InicioState extends State<Inicio> {
+class _InicioState extends State<Inicio> with WidgetsBindingObserver {
   JugadorController get _control =>
       widget.control ?? AppDependencies.jugadorController;
   late int _pestana;
@@ -55,24 +57,79 @@ class _InicioState extends State<Inicio> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pestana = widget.pestanaInicial;
+  }
+
+  bool _enSegundoPlano = false;
+  bool _alRegresar = false;
+  bool _programada = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _enSegundoPlano = true;
+    } else if (state == AppLifecycleState.resumed && _enSegundoPlano) {
+      _enSegundoPlano = false;
+      _alRegresar = true;
+      _programarRecarga();
+    }
+  }
+
+  // Si hay una partida, un diálogo o un formulario abierto, esperar al regreso
+  // a Inicio para no cambiar el contenido en mitad de la interacción.
+  void _programarRecarga() {
+    if (!_alRegresar || _programada || _ruta?.isCurrent != true) return;
+    _programada = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _programada = false;
+      if (!mounted || _enSegundoPlano || _ruta?.isCurrent != true) return;
+      _alRegresar = false;
+      if (_control.conectadoANube) _sincronizar();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _sincronizar() async {
+    if (!mounted || _ruta?.isCurrent != true) return;
+    try {
+      await _control.recargar();
+    } on AppException {
+      // El controlador publica el error y la acción de reintento en esta raíz.
+    }
   }
 
   void _ir(int indice) => setState(() => _pestana = indice);
 
-  Future<void> _abrir(Widget pagina) async {
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => pagina));
+  ModalRoute<dynamic>? _ruta;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ruta = ModalRoute.of(context);
+    if (ruta != _ruta) {
+      if (_ruta != null) PestanasInicio.vincular(_ruta!, null);
+      _ruta = ruta;
+      if (ruta != null) PestanasInicio.vincular(ruta, _ir);
+    }
+    _programarRecarga();
   }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_ruta != null) PestanasInicio.vincular(_ruta!, null);
+    super.dispose();
+  }
+
+  Future<void> _abrir(Widget pagina) => abrirPagina<void>(context, pagina);
 
   void _jugarLimpieza() => _abrirJuego('limpieza');
 
   Future<void> _jugarTrivia() async {
     if (_triviaPendiente != null) return _guardarTrivia();
-    final puntos = await Navigator.of(
-      context,
-    ).push<int>(MaterialPageRoute(builder: (_) => const Trivia()));
+    final puntos = await abrirPagina<int>(context, const Trivia());
     if (!mounted || puntos == null) return;
     _triviaPendiente = puntos;
     await _guardarTrivia();
@@ -116,7 +173,7 @@ class _InicioState extends State<Inicio> {
       case 'sopa':
         _abrir(const SopaLetrasNivelesPage());
       case 'sauces':
-        _abrir(const GuardianesSaucesNortePage());
+        _abrir(const GuardianesSaucesNortePage(pestanaActiva: 2));
       default:
         final juego = JuegoNivel.values.byName(id);
         _abrirNivel(juego, _control.nivelActual(juego));
@@ -133,7 +190,7 @@ class _InicioState extends State<Inicio> {
       JuegoNivel.clasificacion => ClasificaResiduosPage(nivel: nivel),
       JuegoNivel.trivia => TriviaNivelPage(nivel: nivel),
       JuegoNivel.sopa => SopaLetrasPage(nivel: nivel),
-      JuegoNivel.sauces => const GuardianesSaucesNortePage(),
+      JuegoNivel.sauces => const GuardianesSaucesNortePage(pestanaActiva: 2),
     });
   }
 
@@ -150,6 +207,7 @@ class _InicioState extends State<Inicio> {
       final mejor = jugador?.mejorPuntaje ?? -1;
       final vistas = <Widget>[
         TabInicio(
+          control: control,
           nombre: nombre,
           personaje: personaje,
           completadas: jugador?.actividadesCompletadas ?? 0,
@@ -161,6 +219,8 @@ class _InicioState extends State<Inicio> {
           irRioHoy: () => _abrir(const RioHoy()),
         ),
         TabMapa(
+          control: control,
+          abrirBuscador: () => _abrir(const BarriosZonaPage()),
           abrirMapa: () => _abrir(const MapaMagico()),
           abrirExplorar: () => _abrir(const Explorar()),
           abrirZonas: () => _abrir(const ExploraZonasPage()),
@@ -172,12 +232,15 @@ class _InicioState extends State<Inicio> {
           abrirNorte: () => _abrir(const HistoriaZonaPage(zonaId: 3)),
         ),
         TabJuegos(
+          control: control,
           abrirJuego: _abrirJuego,
           abrirNivel: _abrirNivel,
           completadas: jugador?.retosCompletados ?? const [],
           cobradas: jugador?.recompensasCobradas ?? const [],
+          recordsTrivia: jugador?.recordsTrivia ?? const {},
         ),
         TabPremios(
+          control: control,
           mejorPuntaje: mejor,
           misionCompletada: completada,
           abrirTienda: () => _abrir(const TiendaGotitasPage()),
@@ -189,56 +252,78 @@ class _InicioState extends State<Inicio> {
         backgroundColor: _pestana == 2 ? AppColors.crema : AppColors.fondo,
         body: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              if (_triviaPendiente != null || error != null)
-                Material(
-                  color: AppColors.crema,
-                  child: ListTile(
-                    title: Text(
-                      _triviaPendiente != null
-                          ? 'Trivia pendiente de confirmar'
-                          : 'Comprueba tu progreso',
-                    ),
-                    subtitle: error == null ? null : Text(error.message),
-                    trailing: control.ocupado || _guardandoTrivia
-                        ? const SizedBox.square(
-                            dimension: 24,
-                            child: CircularProgressIndicator(),
-                          )
-                        : IconButton(
-                            tooltip: 'Reintentar',
-                            icon: const Icon(Icons.refresh),
-                            onPressed: () async {
-                              if (_triviaPendiente != null) {
-                                return _guardarTrivia();
-                              }
-                              try {
-                                await control.recargar();
-                              } catch (e) {
-                                if (mounted) {
-                                  _aviso(
-                                    AppException.mensaje(
-                                      e,
-                                      'No se pudo actualizar tu perfil.',
-                                    ),
-                                  );
-                                }
-                              }
-                            },
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                children: [
+                  if (_triviaPendiente != null || error != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * .35,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Material(
+                          color: AppColors.crema,
+                          child: ListTile(
+                            title: Text(
+                              _triviaPendiente != null
+                                  ? 'Trivia pendiente de confirmar'
+                                  : error?.esConexion == true
+                                  ? 'Sin conexión'
+                                  : 'Comprueba tu progreso',
+                            ),
+                            subtitle: error == null
+                                ? null
+                                : Text(error.message),
+                            trailing: control.ocupado || _guardandoTrivia
+                                ? const SizedBox.square(
+                                    dimension: 24,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : IconButton(
+                                    tooltip: 'Reintentar',
+                                    icon: const Icon(Icons.refresh),
+                                    onPressed: () async {
+                                      if (_triviaPendiente != null) {
+                                        return _guardarTrivia();
+                                      }
+                                      try {
+                                        await control.recargar();
+                                      } catch (e) {
+                                        if (mounted) {
+                                          _aviso(
+                                            AppException.mensaje(
+                                              e,
+                                              'No se pudo actualizar tu perfil.',
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
                           ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _sincronizar,
+                      notificationPredicate: (n) =>
+                          control.conectadoANube &&
+                          defaultScrollNotificationPredicate(n),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 190),
+                        child: KeyedSubtree(
+                          key: PageStorageKey<int>(_pestana),
+                          child: vistas[_pestana],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 190),
-                  child: KeyedSubtree(
-                    key: ValueKey(_pestana),
-                    child: vistas[_pestana],
-                  ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         bottomNavigationBar: BarraNavegacion(

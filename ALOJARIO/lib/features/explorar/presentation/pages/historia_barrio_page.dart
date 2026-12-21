@@ -1,10 +1,11 @@
+import 'package:alojario/core/navigation/navegacion.dart';
+import 'package:alojario/core/navigation/salida_protegida.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/theme/app_colors.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/widgets/personaje_estilo.dart';
-import 'package:alojario/core/widgets/figma_page.dart';
 import 'package:alojario/features/inicio/presentation/widgets/barra_navegacion.dart';
-import 'package:alojario/features/explorar/presentation/pages/aventura_pages.dart';
+import 'package:alojario/features/explorar/presentation/pages/sector_tebaida.dart';
 import 'package:alojario/features/minijuegos/presentation/pages/clasifica_residuos.dart';
 import 'package:alojario/features/minijuegos/presentation/pages/mito_verdad.dart';
 import 'package:alojario/features/minijuegos/presentation/pages/memoria_parejas.dart';
@@ -12,6 +13,7 @@ import 'package:alojario/features/minijuegos/presentation/pages/sopa_letras.dart
 import 'package:alojario/features/trivia/presentation/pages/trivia_niveles.dart';
 import 'package:alojario/features/sauces_norte/presentation/pages/guardianes_sauces_norte.dart';
 import '../../barrio_dependencies.dart';
+import '../widgets/foto_barrio.dart';
 import '../../domain/entities/barrio.dart';
 
 /// Una historia por barrio, preguntas breves y un juego que ya existe.
@@ -33,6 +35,10 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
   void initState() {
     super.initState();
     barrio = BarrioDependencies.obtener.obtener(widget.barrioId);
+    final avance = AppDependencies.jugadorController.pasosMapa(
+      'historia_${barrio.id}',
+    );
+    if (avance.length < barrio.escenas.length) _escena = avance.length;
   }
 
   bool get ultima => _escena == barrio.escenas.length - 1;
@@ -53,19 +59,23 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
   };
 
   Future<void> _continuar() async {
-    if (!ultima) {
-      setState(() {
-        _escena++;
-        _respuesta = null;
-      });
-      return;
-    }
-    if (_respuesta == null || _guardando) return;
+    if (_guardando || (ultima && _respuesta == null)) return;
     setState(() {
       _guardando = true;
       _error = null;
     });
     try {
+      if (!ultima) {
+        final c = AppDependencies.jugadorController;
+        final id = 'historia_${barrio.id}';
+        await c.guardarPasoMapa(id, _escena);
+        if (!mounted) return;
+        setState(() {
+          _escena = c.completo(id) ? _escena + 1 : c.pasosMapa(id).length;
+          _respuesta = null;
+        });
+        return;
+      }
       // Sin recompensa adicional: evita duplicar gotitas.
       // El identificador del barrio queda guardado en player_activities.
       await AppDependencies.jugadorController.completarReto(
@@ -73,11 +83,7 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
         premio: 0,
       );
       if (!mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => _destino()),
-      );
-      if (mounted) Navigator.pop(context);
+      reemplazarPagina(context, _destino());
     } catch (e) {
       if (mounted) {
         setState(
@@ -91,7 +97,10 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SalidaProtegida(guardando: _guardando, child: _historia(context));
+
+  Widget _historia(BuildContext context) {
     final escena = barrio.escenas[_escena];
     final mascota =
         AppDependencies.jugadorController.jugador?.personaje ?? 'Goti';
@@ -105,7 +114,10 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
             Row(
               children: [
                 IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  tooltip: 'Volver',
+                  onPressed: _guardando
+                      ? null
+                      : () => Navigator.maybePop(context),
                   icon: const Icon(
                     Icons.arrow_back_ios_new,
                     color: AppColors.azulOscuro,
@@ -140,12 +152,7 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
               borderRadius: BorderRadius.circular(24),
               child: Hero(
                 tag: 'foto_${barrio.id}',
-                child: Image.asset(
-                  barrio.foto,
-                  height: 174,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
+                child: FotoBarrio(barrio, height: 174),
               ),
             ),
             const SizedBox(height: 8),
@@ -327,12 +334,7 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(16),
-                            child: Image.asset(
-                              barrio.foto,
-                              width: 92,
-                              height: 75,
-                              fit: BoxFit.cover,
-                            ),
+                            child: FotoBarrio(barrio, width: 92, height: 75),
                           ),
                           const SizedBox(width: 10),
                           const Expanded(
@@ -354,10 +356,12 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: () => abrirPagina<void>(
-                          context,
-                          const GuardianesSaucesNortePage(),
-                        ),
+                        onPressed: _guardando
+                            ? null
+                            : () => abrirPagina<void>(
+                                context,
+                                const GuardianesSaucesNortePage(),
+                              ),
                         icon: const Icon(Icons.play_arrow_rounded),
                         label: const Text('¡COMENZAR AVENTURA!'),
                         style: FilledButton.styleFrom(
@@ -392,7 +396,7 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.azulRio,
-                foregroundColor: Colors.white,
+                foregroundColor: AppColors.texto,
                 minimumSize: const Size.fromHeight(58),
                 textStyle: const TextStyle(
                   fontWeight: FontWeight.w900,
@@ -407,7 +411,7 @@ class _HistoriaBarrioPageState extends State<HistoriaBarrioPage> {
   }
 
   Widget _opcion(bool valor, String titulo) => OutlinedButton(
-    onPressed: () => setState(() => _respuesta = valor),
+    onPressed: _guardando ? null : () => setState(() => _respuesta = valor),
     style: OutlinedButton.styleFrom(
       backgroundColor: _respuesta == valor ? color : Colors.white,
       foregroundColor: AppColors.texto,

@@ -1,3 +1,4 @@
+import 'package:alojario/core/navigation/navegacion.dart';
 import 'package:flutter/material.dart';
 import 'package:alojario/core/di/app_dependencies.dart';
 import 'package:alojario/core/theme/app_colors.dart';
@@ -31,7 +32,9 @@ mixin _GuardadoReto<T extends StatefulWidget> on State<T> {
       if (error)
         const Text('No pudimos confirmar tu avance. Inténtalo de nuevo.')
       else if (resultado != null)
-        Text(reto.premio == 0 ? '¡Reto guardado!' : resultado!.mensajePremio),
+        Text(
+          resultado!.premio == 0 ? '¡Reto guardado!' : resultado!.mensajePremio,
+        ),
       const SizedBox(height: 8),
       BotonAlojario(
         texto: error
@@ -43,13 +46,63 @@ mixin _GuardadoReto<T extends StatefulWidget> on State<T> {
             ? () => guardar(reto)
             : resultado == null
             ? null
-            : () => abrirPagina<void>(context, destino),
+            : () => reemplazarPagina(context, destino),
       ),
     ],
   );
 }
 
-/// Frame 09: revela cuatro elementos del río.
+// Solo se marcan los elementos confirmados. Si la app se cerró entre
+// guardar el último elemento y cobrar, se reintenta el pago idempotente.
+mixin _Coleccion<T extends StatefulWidget> on State<T>, _GuardadoReto<T> {
+  RetoSector get reto;
+  List<String> get etiquetas;
+  final Set<String> marcados = {};
+  bool _enviando = false;
+  final _control = AppDependencies.jugadorController;
+
+  void _restaurar() {
+    for (final i in _control.pasosMapa(reto.id)) {
+      if (i >= 0 && i < etiquetas.length) marcados.add(etiquetas[i]);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _restaurar();
+    if (marcados.length == etiquetas.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) guardar(reto);
+      });
+    }
+  }
+
+  Future<void> marcar(String id) async {
+    if (_enviando || guardando || marcados.contains(id)) return;
+    setState(() => _enviando = true);
+    try {
+      await _control.guardarPasoMapa(reto.id, etiquetas.indexOf(id));
+      if (!mounted) return;
+      setState(() {
+        _restaurar();
+        marcados.add(id);
+      });
+      if (marcados.length == etiquetas.length) await guardar(reto);
+    } catch (_) {
+      if (mounted) {
+        avisoAlojario(
+          context,
+          'No se guardó el paso. Toca el elemento para reintentar.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+}
+
+/// Frame 09: descubre los elementos del río.
 class DescubreElementosPage extends StatefulWidget {
   const DescubreElementosPage({super.key});
   @override
@@ -57,25 +110,17 @@ class DescubreElementosPage extends StatefulWidget {
 }
 
 class _DescubreElementosPageState extends State<DescubreElementosPage>
-    with _GuardadoReto {
-  final Set<String> encontrados = {};
-  static const objetos = <(String, IconData)>[
-    ('ÁRBOL', Icons.park_outlined),
-    ('PUENTE', Icons.architecture),
-    ('RÍO', Icons.water),
-    ('ANIMALES', Icons.pets),
-  ];
-  void tocar(String id) {
-    if (encontrados.contains(id)) return;
-    setState(() => encontrados.add(id));
-    if (encontrados.length == objetos.length) {
-      guardar(RetoSector.descubre);
-    }
-  }
+    with _GuardadoReto, _Coleccion {
+  final objetos = AppDependencies.catalogo.descubre;
+  @override
+  RetoSector get reto => RetoSector.descubre;
+  @override
+  late final List<String> etiquetas = objetos.map((v) => v.$1).toList();
 
   @override
   Widget build(BuildContext context) => AlojarioPage(
     titulo: '¡Toca y descubre!',
+    guardando: _enviando || guardando,
     subtitulo: 'Hay secretos escondidos en el río',
     children: [
       const Text(
@@ -85,19 +130,15 @@ class _DescubreElementosPageState extends State<DescubreElementosPage>
           color: AppColors.azulOscuro,
         ),
       ),
+      if (_enviando)
+        const LinearProgressIndicator(semanticsLabel: 'Guardando paso'),
       const SizedBox(height: 15),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 1.15,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
+      CuadriculaAdaptable(
         children: [
           for (final objeto in objetos)
             AlojarioCard(
-              onTap: () => tocar(objeto.$1),
-              color: encontrados.contains(objeto.$1)
+              onTap: _enviando ? null : () => marcar(objeto.$1),
+              color: marcados.contains(objeto.$1)
                   ? AppColors.naturaleza
                   : Colors.white,
               child: Column(
@@ -113,7 +154,7 @@ class _DescubreElementosPageState extends State<DescubreElementosPage>
                       color: AppColors.texto,
                     ),
                   ),
-                  if (encontrados.contains(objeto.$1))
+                  if (marcados.contains(objeto.$1))
                     const Icon(Icons.check_circle, color: AppColors.azulOscuro),
                 ],
               ),
@@ -122,7 +163,7 @@ class _DescubreElementosPageState extends State<DescubreElementosPage>
       ),
       const SizedBox(height: 17),
       Text(
-        '¡${encontrados.length} DE 4! ${encontrados.length == 4 ? '¡Bien hecho!' : '¡Encuentra el último secreto!'}',
+        '¡${marcados.length} DE ${objetos.length}! ${marcados.length == objetos.length ? '¡Bien hecho!' : '¡Sigue explorando!'}',
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 18,
@@ -131,7 +172,7 @@ class _DescubreElementosPageState extends State<DescubreElementosPage>
         ),
       ),
       const SizedBox(height: 15),
-      if (encontrados.length == objetos.length)
+      if (marcados.length == objetos.length)
         continuar(
           RetoSector.descubre,
           'SIGUIENTE RETO',
@@ -149,24 +190,17 @@ class RecogeYLimpiaPage extends StatefulWidget {
 }
 
 class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
-    with _GuardadoReto {
-  final Set<String> recogidos = {};
-  static const objetos = <(String, IconData)>[
-    ('BOTELLA', Icons.water_drop),
-    ('ENVASE', Icons.takeout_dining_outlined),
-    ('BOLSA', Icons.shopping_bag_outlined),
-  ];
-  void recoger(String id) {
-    if (recogidos.contains(id)) return;
-    setState(() => recogidos.add(id));
-    if (recogidos.length == objetos.length) {
-      guardar(RetoSector.recoge);
-    }
-  }
+    with _GuardadoReto, _Coleccion {
+  final objetos = AppDependencies.catalogo.recoge;
+  @override
+  RetoSector get reto => RetoSector.recoge;
+  @override
+  late final List<String> etiquetas = objetos.map((v) => v.$1).toList();
 
   @override
   Widget build(BuildContext context) => AlojarioPage(
     titulo: '¡Rescata el río!',
+    guardando: _enviando || guardando,
     subtitulo: '¡Recoge la basura antes de que llegue al agua!',
     children: [
       const Text(
@@ -176,6 +210,8 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
           color: AppColors.azulOscuro,
         ),
       ),
+      if (_enviando)
+        const LinearProgressIndicator(semanticsLabel: 'Guardando paso'),
       const SizedBox(height: 18),
       AlojarioCard(
         color: const Color(0xFFA0E6F7),
@@ -195,10 +231,10 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: AlojarioCard(
-                  color: recogidos.contains(item.$1)
+                  color: marcados.contains(item.$1)
                       ? AppColors.naturaleza
                       : Colors.white,
-                  onTap: () => recoger(item.$1),
+                  onTap: _enviando ? null : () => marcar(item.$1),
                   child: Row(
                     children: [
                       Icon(item.$2, color: AppColors.texto, size: 29),
@@ -212,7 +248,7 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
                       ),
                       const Spacer(),
                       Icon(
-                        recogidos.contains(item.$1)
+                        marcados.contains(item.$1)
                             ? Icons.check_circle
                             : Icons.touch_app,
                         color: AppColors.azulOscuro,
@@ -226,7 +262,7 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
       ),
       const SizedBox(height: 18),
       Text(
-        '♻ ENCONTRADOS: ${recogidos.length} / 3',
+        '♻ ENCONTRADOS: ${marcados.length} / ${objetos.length}',
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 18,
@@ -235,7 +271,7 @@ class _RecogeYLimpiaPageState extends State<RecogeYLimpiaPage>
         ),
       ),
       const SizedBox(height: 15),
-      if (recogidos.length == objetos.length)
+      if (marcados.length == objetos.length)
         continuar(
           RetoSector.recoge,
           'SIGUIENTE RETO',
@@ -253,25 +289,17 @@ class AlbumNaturalezaPage extends StatefulWidget {
 }
 
 class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage>
-    with _GuardadoReto {
-  final Set<String> vistos = {};
-  static const criaturas = <(String, IconData, Color)>[
-    ('Colibrí', Icons.flutter_dash, Color(0xFFD8C5FF)),
-    ('Sauce', Icons.park, Color(0xFFBFF1D6)),
-    ('Trucha', Icons.set_meal_outlined, Color(0xFFBCEFFD)),
-    ('Nutria', Icons.pets, Color(0xFFFFE7BB)),
-  ];
-  void descubrir(String id) {
-    if (vistos.contains(id)) return;
-    setState(() => vistos.add(id));
-    if (vistos.length == criaturas.length) {
-      guardar(RetoSector.album);
-    }
-  }
+    with _GuardadoReto, _Coleccion {
+  final criaturas = AppDependencies.catalogo.album;
+  @override
+  RetoSector get reto => RetoSector.album;
+  @override
+  late final List<String> etiquetas = criaturas.map((v) => v.$1).toList();
 
   @override
   Widget build(BuildContext context) => AlojarioPage(
     titulo: 'Álbum natural',
+    guardando: _enviando || guardando,
     subtitulo: '¡Descubre a los amigos del río!',
     children: [
       const Text(
@@ -281,18 +309,14 @@ class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage>
           fontWeight: FontWeight.w900,
         ),
       ),
+      if (_enviando)
+        const LinearProgressIndicator(semanticsLabel: 'Guardando paso'),
       const SizedBox(height: 15),
-      GridView.count(
-        crossAxisCount: 2,
-        childAspectRatio: 0.93,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
+      CuadriculaAdaptable(
         children: [
           for (final c in criaturas)
             AlojarioCard(
-              onTap: () => descubrir(c.$1),
+              onTap: _enviando ? null : () => marcar(c.$1),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -304,6 +328,7 @@ class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage>
                   const SizedBox(height: 10),
                   Text(
                     c.$1,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 17,
                       color: AppColors.texto,
@@ -311,7 +336,7 @@ class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage>
                     ),
                   ),
                   Text(
-                    vistos.contains(c.$1) ? '✓ DESCUBIERTO' : 'POR DESCUBRIR',
+                    marcados.contains(c.$1) ? '✓ DESCUBIERTO' : 'POR DESCUBRIR',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 11,
@@ -329,7 +354,7 @@ class _AlbumNaturalezaPageState extends State<AlbumNaturalezaPage>
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.texto, fontWeight: FontWeight.w800),
       ),
-      if (vistos.length == criaturas.length) ...[
+      if (marcados.length == criaturas.length) ...[
         const SizedBox(height: 18),
         continuar(RetoSector.album, '¡ÚLTIMO RETO!', const ComoAyudarPage()),
       ],
@@ -346,9 +371,11 @@ class ComoAyudarPage extends StatefulWidget {
 
 class _ComoAyudarPageState extends State<ComoAyudarPage> with _GuardadoReto {
   int? respuesta;
+  final pregunta = AppDependencies.catalogo.ayudaPregunta;
   @override
   Widget build(BuildContext context) => AlojarioPage(
     titulo: '¿Qué harías tú?',
+    guardando: guardando,
     subtitulo: '¡Un guardián toma buenas decisiones!',
     children: [
       const Text(
@@ -359,13 +386,13 @@ class _ComoAyudarPageState extends State<ComoAyudarPage> with _GuardadoReto {
         ),
       ),
       const SizedBox(height: 17),
-      const AlojarioCard(
+      AlojarioCard(
         color: AppColors.crema,
         child: Column(
           children: [
-            Icon(Icons.recycling, color: AppColors.azulOscuro, size: 85),
+            const Icon(Icons.recycling, color: AppColors.azulOscuro, size: 85),
             Text(
-              '¡Encontraste una botella!',
+              pregunta.$1,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 23,
@@ -374,39 +401,35 @@ class _ComoAyudarPageState extends State<ComoAyudarPage> with _GuardadoReto {
               ),
             ),
             Text(
-              '¿Qué hacemos con ella?',
+              pregunta.$2,
               style: TextStyle(fontSize: 17, color: AppColors.azulOscuro),
             ),
           ],
         ),
       ),
       const SizedBox(height: 19),
-      for (final item in const <(String, String, int)>[
-        ('A', '¡Al tacho de reciclaje!', 0),
-        ('B', 'La dejo en el suelo', 1),
-        ('C', 'La lanzo al río', 2),
-      ])
+      for (final item in AppDependencies.catalogo.ayuda)
         TarjetaAccion(
           titulo: '${item.$1}  ${item.$2}',
           descripcion: respuesta == item.$3
-              ? (respuesta == 0
+              ? (respuesta == pregunta.$3
                     ? '¡Correcto, cuidas el río!'
                     : '¡Intenta de nuevo!')
               : 'Toca para responder',
           icono: respuesta == item.$3
-              ? (respuesta == 0 ? Icons.check_circle : Icons.close)
+              ? (respuesta == pregunta.$3 ? Icons.check_circle : Icons.close)
               : Icons.radio_button_unchecked,
-          color: respuesta == item.$3 && respuesta == 0
+          color: respuesta == item.$3 && respuesta == pregunta.$3
               ? AppColors.naturaleza
               : AppColors.fondo,
-          onTap: respuesta == 0
+          onTap: respuesta == pregunta.$3
               ? null
               : () {
                   setState(() => respuesta = item.$3);
-                  if (respuesta == 0) guardar(RetoSector.ayuda);
+                  if (respuesta == pregunta.$3) guardar(RetoSector.ayuda);
                 },
         ),
-      if (respuesta == 0) ...[
+      if (respuesta == pregunta.$3) ...[
         const SizedBox(height: 12),
         continuar(
           RetoSector.ayuda,
@@ -441,6 +464,7 @@ class _MisionCumplidaPageState extends State<MisionCumplidaPage>
   Widget build(BuildContext context) {
     final completada = AppDependencies.jugadorController.sectorCompleto;
     return AlojarioPage(
+      guardando: guardando,
       titulo: completada ? '¡MISIÓN CUMPLIDA!' : '¡SIGUE EXPLORANDO!',
       subtitulo: completada
           ? '¡El río está más feliz gracias a ti!'
@@ -483,7 +507,7 @@ class _MisionCumplidaPageState extends State<MisionCumplidaPage>
         const SizedBox(height: 22),
         BotonAlojario(
           texto: 'VOLVER AL MAPA',
-          onPressed: guardando ? null : () => Navigator.of(context).pop(),
+          onPressed: guardando ? null : () => PestanasInicio.volver(context, 1),
         ),
       ],
     );

@@ -1,3 +1,4 @@
+import 'package:alojario/features/minijuegos/domain/entities/palabra_crucigrama.dart';
 import 'package:alojario/features/minijuegos/presentation/widgets/partida.dart';
 import 'package:alojario/features/jugador/presentation/state/mensaje_actividad.dart';
 import 'package:flutter/material.dart';
@@ -14,189 +15,18 @@ class CrucigramaPage extends StatefulWidget {
   State<CrucigramaPage> createState() => _CrucigramaPageState();
 }
 
-class _Palabra {
-  const _Palabra(
-    this.texto,
-    this.pista,
-    this.fila,
-    this.columna,
-    this.horizontal,
-    this.color,
-  );
-  final String texto, pista;
-  final int fila, columna;
-  final bool horizontal;
-  final Color color;
-}
-
 class _CrucigramaPageState extends State<CrucigramaPage>
     with PartidaConAvance<CrucigramaPage> {
-  late final List<_Palabra> _palabras;
-  static const _niveles = <int, List<_Palabra>>{
-    1: [
-      _Palabra(
-        'RIO',
-        '1. Por aquí corre el agua',
-        1,
-        1,
-        true,
-        Color(0xFF91DFF5),
-      ),
-      _Palabra('AGUA', '2. Líquido que da vida', 3, 0, true, Color(0xFFFFDF8E)),
-      _Palabra('LOJA', '3. Nuestra ciudad', 0, 3, false, Color(0xFFB9EFCB)),
-    ],
-    2: [
-      _Palabra('RIO', '1. Cauce que da vida', 0, 1, false, Color(0xFF91DFF5)),
-      _Palabra(
-        'ARBOLES',
-        '2. Protegen las orillas',
-        0,
-        0,
-        true,
-        Color(0xFFB9EFCB),
-      ),
-      _Palabra(
-        'CONSERVA',
-        '3. Acción de cuidar',
-        2,
-        0,
-        true,
-        Color(0xFFFFDF8E),
-      ),
-      _Palabra('AGUA', '4. Recurso esencial', 2, 7, false, Color(0xFFCDEAFE)),
-    ],
-    3: [
-      _Palabra(
-        'CUENCA',
-        '1. Zona que recoge agua',
-        0,
-        5,
-        false,
-        Color(0xFF91DFF5),
-      ),
-      _Palabra('RIBERA', '2. Borde del río', 2, 2, false, Color(0xFFB9EFCB)),
-      _Palabra('LOJA', '3. Ciudad de los ríos', 2, 0, false, Color(0xFFFFDF8E)),
-      _Palabra('PECES', '4. Animales acuáticos', 0, 3, true, Color(0xFFCDEAFE)),
-      _Palabra(
-        'OXIGENO',
-        '5. Lo producen las plantas',
-        3,
-        0,
-        true,
-        Color(0xFFD6C8FF),
-      ),
-    ],
-    4: [
-      _Palabra(
-        'BIODIVERSIDAD',
-        '1. Variedad de seres vivos',
-        2,
-        0,
-        true,
-        Color(0xFF91DFF5),
-      ),
-      _Palabra(
-        'CUENCA',
-        '2. Territorio drenado por ríos',
-        0,
-        6,
-        false,
-        Color(0xFFB9EFCB),
-      ),
-      _Palabra(
-        'CONTAMINA',
-        '3. Introduce sustancias dañinas',
-        5,
-        2,
-        true,
-        Color(0xFFFFDF8E),
-      ),
-      _Palabra(
-        'RECICLAJE',
-        '4. Recupera materiales',
-        0,
-        4,
-        true,
-        Color(0xFFCDEAFE),
-      ),
-      _Palabra('RIBERA', '5. Orilla protegida', 0, 0, false, Color(0xFFD6C8FF)),
-      _Palabra(
-        'LOJA',
-        '6. Provincia ecuatoriana',
-        4,
-        3,
-        false,
-        Color(0xFFFDD3C2),
-      ),
-    ],
-    5: [
-      _Palabra(
-        'CONSERVACION',
-        '1. Acción de proteger la naturaleza',
-        1,
-        1,
-        false,
-        Color(0xFF91DFF5),
-      ),
-      _Palabra(
-        'BIODIVERSIDAD',
-        '2. Vida diversa en un ecosistema',
-        10,
-        0,
-        true,
-        Color(0xFFB9EFCB),
-      ),
-      _Palabra(
-        'CONTAMINACION',
-        '3. Presencia de agentes dañinos',
-        0,
-        9,
-        false,
-        Color(0xFFFFDF8E),
-      ),
-      _Palabra(
-        'CUENCAS',
-        '4. Conjunto de ríos y quebradas',
-        0,
-        5,
-        true,
-        Color(0xFFCDEAFE),
-      ),
-      _Palabra(
-        'RIBERAS',
-        '5. Tierras junto al cauce',
-        0,
-        3,
-        false,
-        Color(0xFFD6C8FF),
-      ),
-      _Palabra(
-        'MALACATOS',
-        '6. Río emblemático de Loja',
-        8,
-        4,
-        true,
-        Color(0xFFFDD3C2),
-      ),
-      _Palabra(
-        'SOSTENIBLE',
-        '7. Satisfacción responsable del presente',
-        6,
-        3,
-        true,
-        Color(0xFFC5F6DE),
-      ),
-      _Palabra(
-        'RECICLAJE',
-        '8. Nuevo uso de materiales',
-        4,
-        3,
-        true,
-        Color(0xFFFFE49F),
-      ),
-    ],
-  };
+  late final List<PalabraCrucigrama> _palabras;
+
   final _respuesta = TextEditingController();
+  final _borradores = <int, String>{};
+  bool get _hayBorrador =>
+      (!_encontradas.contains(_seleccionada) &&
+          _respuesta.text.trim().isNotEmpty) ||
+      _borradores.entries.any(
+        (e) => e.key != _seleccionada && e.value.trim().isNotEmpty,
+      );
   final _encontradas = <int>{};
   int _seleccionada = 0;
   bool _guardando = false;
@@ -206,7 +36,7 @@ class _CrucigramaPageState extends State<CrucigramaPage>
   @override
   void initState() {
     super.initState();
-    _palabras = _niveles[widget.nivel.clamp(1, 5)]!;
+    _palabras = AppDependencies.catalogo.crucigramas[widget.nivel - 1];
     iniciarAvance(JuegoNivel.crucigrama, widget.nivel, (estado) {
       final palabras = estado['palabras'];
       if (palabras is! List) return;
@@ -238,6 +68,9 @@ class _CrucigramaPageState extends State<CrucigramaPage>
 
   void _seleccionar(int indice) {
     if (_guardando || _terminado) return;
+    if (!_encontradas.contains(_seleccionada)) {
+      _borradores[_seleccionada] = _respuesta.text;
+    }
     setState(() {
       _seleccionada = indice;
       _mensaje = _encontradas.contains(indice)
@@ -246,7 +79,7 @@ class _CrucigramaPageState extends State<CrucigramaPage>
     });
     _respuesta.text = _encontradas.contains(indice)
         ? _palabras[indice].texto
-        : '';
+        : _borradores[indice] ?? '';
   }
 
   void _tocarCelda(int fila, int col) {
@@ -281,6 +114,7 @@ class _CrucigramaPageState extends State<CrucigramaPage>
     }
     setState(() {
       _encontradas.add(_seleccionada);
+      _borradores.remove(_seleccionada);
       _mensaje = '¡Palabra encontrada! ✨';
     });
     guardarPaso({
@@ -341,7 +175,8 @@ class _CrucigramaPageState extends State<CrucigramaPage>
 
   @override
   Widget build(BuildContext context) => partida(
-    iniciada: _encontradas.isNotEmpty || _respuesta.text.isNotEmpty,
+    iniciada: _encontradas.isNotEmpty || _hayBorrador,
+    borrador: _hayBorrador,
     guardando: _guardando,
     terminada: _terminado,
     mostrarPremio: false,

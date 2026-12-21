@@ -1,3 +1,4 @@
+import 'package:alojario/features/trivia/domain/reglas_trivia.dart';
 import 'package:alojario/features/minijuegos/domain/progression_niveles.dart';
 import '../entities/resultado_actividad.dart';
 import '../repositories/jugador_repository.dart';
@@ -7,11 +8,15 @@ class RegistrarResultado {
   final JugadorRepository repository;
 
   Future<ResultadoActividad> trivia(int puntaje) async {
-    if (puntaje < 0 || puntaje > 5) throw ArgumentError('Puntaje inválido.');
+    if (!ReglasTrivia.validaClasica(puntaje)) {
+      throw ArgumentError('Puntaje inválido.');
+    }
     return repository.completarActividad(
       ProgressionNiveles.triviaClasica,
       puntaje: puntaje,
-      premioLocal: ProgressionNiveles.premioTriviaClasica,
+      premioLocal: repository.enNube
+          ? 0
+          : ProgressionNiveles.premioTriviaClasica,
     );
   }
 }

@@ -16,6 +16,9 @@ class Jugador {
     this.recompensasCobradas = const [],
     this.accesorios = const [],
     this.retosCompletados = const [],
+    this.recordsTrivia = const {},
+    this.preciosPagados = const {},
+    this.pasosMapa = const {},
   }) : _misionAnterior = misionCompletada;
   final String nombre;
   final String personaje;
@@ -54,6 +57,15 @@ class Jugador {
   final List<String> accesorios;
   final List<String> retosCompletados;
 
+  // Una ausencia representa información histórica desconocida, no cero.
+  final Map<String, int> recordsTrivia;
+  final Map<String, int> preciosPagados;
+  final Map<String, List<int>> pasosMapa;
+
+  Jugador conPasos(String actividad, List<int> pasos) => copyWith(
+    pasosMapa: {...pasosMapa, actividad: List<int>.unmodifiable(pasos)},
+  );
+
   Jugador copyWith({
     String? nombre,
     String? personaje,
@@ -70,6 +82,9 @@ class Jugador {
     List<String>? recompensasCobradas,
     List<String>? accesorios,
     List<String>? retosCompletados,
+    Map<String, int>? recordsTrivia,
+    Map<String, int>? preciosPagados,
+    Map<String, List<int>>? pasosMapa,
   }) => Jugador(
     nombre: nombre ?? this.nombre,
     personaje: personaje ?? this.personaje,
@@ -89,6 +104,9 @@ class Jugador {
       recompensasCobradas ?? this.recompensasCobradas,
     ),
     accesorios: List.unmodifiable(accesorios ?? this.accesorios),
+    recordsTrivia: Map.unmodifiable(recordsTrivia ?? this.recordsTrivia),
+    preciosPagados: Map.unmodifiable(preciosPagados ?? this.preciosPagados),
+    pasosMapa: Map.unmodifiable(pasosMapa ?? this.pasosMapa),
     retosCompletados: List.unmodifiable(
       retosCompletados ?? this.retosCompletados,
     ),

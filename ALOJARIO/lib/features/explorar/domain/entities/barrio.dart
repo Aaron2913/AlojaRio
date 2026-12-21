@@ -1,5 +1,5 @@
 /// Un sector de Loja con su historia resumida para niñas y niños.
-/// No contiene información del jugador: el contenido es educativo y local.
+/// No contiene información del jugador: el contenido se carga desde el catálogo educativo.
 class Barrio {
   const Barrio({
     required this.id,
@@ -19,7 +19,18 @@ class Barrio {
   final int zonaId;
   final String nombre;
   final String rio;
-  final String foto;
+
+  // Un barrio puede estar en la confluencia de dos ríos.
+  Iterable<String> get rios => rio
+      .split(RegExp(r'\s+y\s+', caseSensitive: false))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty && s.toLowerCase() != 'afluentes');
+  final String? foto;
+
+  static bool rutaValida(String id, Object? ruta) =>
+      ruta is String &&
+      ruta.startsWith('$id-') &&
+      RegExp(r'^[a-z0-9_]+-[a-f0-9]{64}\.jpg$').hasMatch(ruta);
   final int paginaFuente;
   final String resumen;
   final List<EscenaBarrio> escenas;

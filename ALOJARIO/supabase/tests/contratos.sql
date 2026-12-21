@@ -26,8 +26,10 @@ do $$
 declare t text; f regprocedure;
 begin
   perform prueba.verificar(not exists(table prueba.perfiles except table public.player_profiles)
-    and not exists(table prueba.actividades except table public.player_activities)
-    and not exists(table prueba.inventario except table public.player_inventory)
+    and not exists(table prueba.actividades except select user_id,activity_id,reward_amount,completed_at from public.player_activities)
+    and not exists(table prueba.inventario except select user_id,accessory_id,purchased_at from public.player_inventory)
+    and not exists(select 1 from public.player_inventory where price_paid is not null)
+    and not exists(select 1 from public.player_activities where best_score is not null)
     and not exists(table prueba.partidas except table public.player_game_progress),
     'preservar las filas completas del perfil histórico');
   perform prueba.verificar((select count(*)=65 and count(distinct id)=65
@@ -52,6 +54,12 @@ begin
 end;
 $$;
 \echo OK datos anteriores, catálogo y permisos
+\ir sesiones.sql
+\ir fotos.sql
+\ir administracion.sql
+\ir integridad.sql
+\ir operaciones.sql
+\ir estado_jugador.sql
 set local role anon;
 select prueba.rechazar($q$select public.alojario_complete_activity('reto_album')$q$,'42501');
 select prueba.rechazar('select * from public.player_profiles','42501');
@@ -171,7 +179,9 @@ select prueba.verificar(not exists(table public.player_profiles) and not exists(
 select public.alojario_register_player('Río','Coli');
 select prueba.verificar(public.alojario_purchase_accessory('mochila')='saldo_insuficiente','saldo no compartido');
 select prueba.rechazar($q$select public.alojario_complete_activity('memoria_nivel_2')$q$);
-select public.alojario_save_game_progress('memoria_nivel_1','{"nivel":1}');
+select prueba.rechazar($q$select public.alojario_save_game_progress('memoria_nivel_1','{"nivel":1}')$q$);
+select public.alojario_save_game_progress('memoria_nivel_1',
+  '{"version":1,"nivel":1,"orden":["RÍO","AGUA","PEZ","ALETAS","ÁRBOL","RAÍCES","BASURA","TACHO"],"parejas":[0],"intentos":1}');
 select public.alojario_complete_activity('memoria_nivel_1');
 set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 select prueba.verificar((select count(*)=1 and bool_and(drop_balance=950) from public.player_profiles)

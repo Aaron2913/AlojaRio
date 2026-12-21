@@ -23,7 +23,18 @@ class _MascotaGuiaState extends State<MascotaGuia>
     _flotar = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _flotar.stop();
+      _flotar.value = 0;
+    } else if (!_flotar.isAnimating) {
+      _flotar.repeat(reverse: true);
+    }
   }
 
   @override
@@ -37,6 +48,7 @@ class _MascotaGuiaState extends State<MascotaGuia>
     final elegido =
         AppDependencies.jugadorController.jugador?.personaje ?? 'Goti';
     return Semantics(
+      excludeSemantics: true,
       label: '$elegido te acompaña: ${widget.mensaje}',
       child: Row(
         children: [
